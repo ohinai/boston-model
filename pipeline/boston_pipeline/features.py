@@ -225,6 +225,9 @@ class Building:
     part_of: str | None = None
     part_of_name: str | None = None
     roof: RoofTags | None = None  # set where the tags describe a pitched roof; None is a flat slab
+    # Set where the City of Boston's survey shows the roof stepping: the footprint cut into faces, each with its own roof
+    # height in metres (tiers.py); `height` is then the highest of them. None is one roof at `height`.
+    tiers: tuple[tuple[Polygon, float], ...] | None = None
 
 
 @dataclass

@@ -88,7 +88,7 @@ with the same name:
 | `rail` | Surface track | 0 |
 | `water` | Rivers, ponds, harbour | −0.6 m |
 | `curbs` | Vertical faces around roads and water | up to 0 |
-| `building_walls` | Walls, with per-vertex colour and facade UVs | |
+| `building_walls` | Walls, with per-vertex colour and facade UVs. A building whose roof steps (`tiers.py`) has a wall along every step, from the lower roof up to the higher one | |
 | `building_roofs` | Flat and pitched roofs (from `roof:shape`: gabled, hipped, pyramidal, skillion, mansard, gambrel, barrel, dome) and undersides, with per-vertex colour. The wall between the eaves and the ridge is in `building_walls` with UV (0, 0) | |
 | `trees` | Trees as low-poly shapes whose form, size and colour follow species and trunk size, with per-vertex colour | |
 | `furniture` | Benches, lamp posts, litter bins, drinking fountains, flagpoles, traffic signals, stop signs, post boxes, bicycle racks and bus stops, with per-vertex colour | |
@@ -191,7 +191,7 @@ kilometres without loading every tile. The build writes it after the tiles (`lod
   like a tile's own file), so a client can hide one cell at a time. A cell with nothing in it has no node. Each node has two
   meshes: `lod_land` (buildings, tree crowns, ground, lawn, roads: vertex colours, flat shaded) and `lod_water`.
 - **Content.** Buildings are extruded from simplified footprints (sheds under 60 m2 and 6 m tall are dropped, a pitched roof is
-  flat at the eaves plus 40% of its rise, wall colour is the far tint the facade shader fades to). The flat surfaces are the
+  flat at the eaves plus 40% of its rise, a building whose roof steps is one block per roof height, wall colour is the far tint the facade shader fades to). The flat surfaces are the
   full tiles' own cut, non-overlapping, at z = 0 and cut at tile edges, simplified to 3 m as one coverage so shared edges stay
   shared. Trees of 6 m crown or more are 8-triangle double pyramids. Paths narrower than 4 m, rail, furniture, barriers, paint
   and monuments are left out. There is no semantics file, no feature ids and nothing to collide with or pick.

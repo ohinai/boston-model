@@ -34,6 +34,7 @@ def inspect(scene: Scene, x: float, y: float, radius: float = 10.0, sea: list[Po
             "building", building.id, building.polygon.distance(point), building.tags,
             height=round(building.height, 2), height_source=building.height_source,
             **({"part_of": building.part_of} if building.part_of else {}),
+            **({"roofs": sorted({round(h, 1) for _, h in building.tiers})} if building.tiers else {}),  # a roof that steps (tiers.py)
         )
     for way in scene.ways:
         add(LAYER_OF_SURFACE[way.surface], way.id, way.line.distance(point) - way.width / 2, way.tags, width=round(way.width, 2))
@@ -83,6 +84,8 @@ def _line(entry: dict, show_distance: bool) -> str:
     extra = ""
     if "height" in entry:
         extra = f"  [{entry['height']} m tall, from {entry['height_source']}"
+        if "roofs" in entry:
+            extra += f", roofs at {', '.join(str(h) for h in entry['roofs'])} m"
         extra += f", part of {entry['part_of']}]" if "part_of" in entry else "]"
     elif "width" in entry:
         extra = f"  [{entry['width']} m wide]"

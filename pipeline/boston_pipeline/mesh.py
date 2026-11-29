@@ -177,7 +177,7 @@ def facade_u(
     the windows carry round the curve instead of the whole front being left bare. A `style` other than 0 asks the shader for a
     special facade (web/src/facade.ts): it adds style * FACADE_STYLE_STRIDE to the seed.
     """
-    seeds = (facade_seeds(a) + (FACADE_SEEDS if raised else 0) + FACADE_STYLE_STRIDE * style) * SEED_STRIDE
+    seeds = (facade_seeds(a) + np.where(raised, FACADE_SEEDS, 0) + FACADE_STYLE_STRIDE * style) * SEED_STRIDE  # `raised` may be one flag or one per wall
     start = np.where(bays > 0, seeds, 0.0)
     end = start + bays
     short = bays == 0
@@ -269,6 +269,50 @@ def add_walls(
             colour=colour,
             feature=feature,
         )
+
+
+def add_wall_edges(
+    builder: MeshBuilder, a, b, z0, z1, origin, colour=None, feature: int = 0
+) -> None:
+    """Facade walls along separate edges, as `add_walls(facade=True)` draws them, each edge with its own foot and top.
+
+    `a` and `b` are (n, 2) arrays of the edge ends in world metres and `z0` and `z1` hold n heights. The front of
+    each wall is on the right of a -> b, so a ring counter-clockwise round a building is walked with its outside on the
+    right. A wall that starts above the ground (z0 over half a metre) is the upper part of a building on a podium or a
+    lower roof: it gets no shop front. Used where a building's roof steps (tiers.py), so the wall between two
+    roofs runs from the lower roof to the higher one and a wall on the outside from the ground.
+    """
+    a, b = np.asarray(a, float) - origin, np.asarray(b, float) - origin
+    z0, z1 = np.asarray(z0, float), np.asarray(z1, float)
+    delta = b - a
+    length = np.hypot(delta[:, 0], delta[:, 1])
+    keep = (length > 1e-3) & (z1 - z0 > 0.05)
+    a, b, delta, length, z0, z1 = a[keep], b[keep], delta[keep], length[keep], z0[keep], z1[keep]
+    count = len(a)
+    if not count:
+        return
+    normal = np.column_stack([delta[:, 1], -delta[:, 0], np.zeros(count)]) / length[:, None]
+    bays = np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0)
+    floors = np.maximum(1, np.round((z1 - z0) / FLOOR_HEIGHT))
+    start, end = facade_u(a, length, bays, raised=z0 > 0.5)
+    bottom = np.where(floors <= MAX_STOREYS, floors * STOREY_STRIDE, 0.0)
+    tops = bottom + floors
+    positions = np.stack(
+        [np.column_stack([a, z0]), np.column_stack([b, z0]), np.column_stack([b, z1]), np.column_stack([a, z1])], axis=1
+    )
+    uvs = np.stack(
+        [
+            np.column_stack([start, bottom]),
+            np.column_stack([end, bottom]),
+            np.column_stack([end, tops]),
+            np.column_stack([start, tops]),
+        ],
+        axis=1,
+    )
+    indices = np.arange(count)[:, None] * 4 + np.array([0, 1, 2, 0, 2, 3])
+    builder.add(
+        positions.reshape(-1, 3), np.repeat(normal, 4, axis=0), indices, uvs=uvs.reshape(-1, 2), colour=colour, feature=feature
+    )
 
 
 def add_skirt(builder: MeshBuilder, polygon: Polygon, z0: float, z1: float, origin, tile_box) -> None:

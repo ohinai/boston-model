@@ -94,6 +94,8 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
         elements, payload["city_heights"] = cityheights.apply_heights(elements, city[0])
         payload["city_heights"]["set_aside"] = city[1]
     scene = classify(elements)
+    if city is not None:
+        payload["city_steps"] = cityheights.step_buildings(scene, city[0])  # roofs that step, from the same parts (see tiers.py)
     # The tree counts travel with the source payload, for the build summary.
     payload["tree_counts"] = inventory.reconcile(scene, other=(brookline.TREE_PREFIX,) if town else ())
     if town:
@@ -136,6 +138,11 @@ def cmd_build(args) -> None:
         )
         + f"\n  fixes applied: {applied.patched} changed, {applied.removed} removed, {applied.added} added"
     )
+    if steps := payload.get("city_steps"):
+        print(
+            f"  Stepped roofs from the City of Boston's parts: {steps['stepped']:,} of {steps['looked_at']:,} buildings drawn as tiers"
+            f" (roofs per building: {steps['levels']})"
+        )
     if survey := payload.get("city_heights"):
         print(
             f"  City of Boston survey: {survey['given']:,} building heights from the roof-break parts ({survey['over_levels']:,} replace a count of levels;"

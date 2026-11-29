@@ -37,7 +37,7 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import Polygon
 
-from . import brookline, world
+from . import brookline, tiers, world
 from .features import (
     DEFAULT_HEIGHTS, HEIGHT_FROM_CITY, LEVEL_HEIGHT, ROOF_ALLOWANCE, _is_underground, parse_number, polygons_of,
 )
@@ -146,6 +146,43 @@ def apply_heights(elements: list[dict], parts: list[brookline.Footprint]) -> tup
         out[index] = {**elements[index], "tags": {**tags, "height": f"{metres:.1f}", "height:source": HEIGHT_FROM_CITY}}
         stats["given"] += 1
     return out, stats
+
+
+def step_buildings(scene, parts: list[brookline.Footprint]) -> dict:
+    """Where the survey's parts show a building's roof stepping, give the building its tiers (tiers.py) and its tallest roof as
+    `height`. Only buildings whose height came from this survey are looked at, so a height OpenStreetMap or a fix states is never
+    second-guessed, and not parts of a mapped building, pitched roofs or buildings that stand on something. Returns counts:
+    `looked_at`, `stepped`, `levels` (how many buildings have two, three, ... roofs) and `taller` (how many metres the tallest
+    roof stands above the height the building had)."""
+    wanted = [
+        b for b in scene.buildings if b.height_source == "city" and not b.part and b.roof is None and b.min_height < 0.5 and not b.tiers
+    ]
+    stats = {"looked_at": len(wanted), "stepped": 0, "levels": defaultdict(int), "taller": 0.0}
+    if not wanted or not parts:
+        stats["levels"] = {}
+        return stats
+    tree = STRtree([b.polygon for b in wanted])
+    votes: dict[int, list[tuple[brookline.Footprint, float]]] = defaultdict(list)
+    for part in parts:
+        for j in tree.query(part.polygon, predicate="intersects"):
+            polygon = wanted[int(j)].polygon
+            overlap = part.polygon.intersection(polygon).area
+            if overlap >= brookline.MIN_OVERLAP * min(part.polygon.area, polygon.area):
+                votes[int(j)].append((part, overlap))
+    for j, ballots in votes.items():
+        building = wanted[j]
+        chosen = [b for b in ballots if not b[0].outbuilding] or ballots
+        if sum(overlap for _, overlap in chosen) < brookline.MIN_COVER * building.polygon.area:
+            continue
+        found = tiers.plan(building.polygon, building.height, [(p.polygon, p.feet * FOOT) for p, _ in chosen])
+        if found is None:
+            continue
+        stats["taller"] += tiers.height_of(found) - building.height
+        building.tiers, building.height = found, tiers.height_of(found)
+        stats["stepped"] += 1
+        stats["levels"][len({height for _, height in found})] += 1
+    stats["levels"] = dict(sorted(stats["levels"].items()))
+    return stats
 
 
 # ----------------------------------------------------------------------------------------------------- download

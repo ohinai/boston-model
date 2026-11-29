@@ -156,6 +156,14 @@ recognises them at eye level.
   species for the trees found from above, trees in private yards (the inventories
   cover street and park trees only), and parks outside the area (Cambridge's
   Science Park, Cypress Street Playground's west side).
+- **Stepped buildings.** Where the city's roof-break parts show a building's roof
+  stepping (a tower on a podium, a low wing, set-backs), the building is drawn as
+  tiers: each face at its own roof height with a wall along every step
+  (`tiers.py`). 435 of the 15,259 buildings with a survey height in the `boston`
+  area, for +0.4% triangles and +1.3 MB. Brookline's footprints carry one height
+  each, so its buildings stay one block. Still open: the wall colour and facade
+  style come from the height the survey gave most of the building, not the tallest
+  tier, so a glass tower on a brick podium can keep the podium's look.
 
 ### Still to do
 
@@ -204,9 +212,6 @@ After that, parks improve through notes: walk, press N, fix.
 
 ## Next: the rest of the pilot district
 
-- **Stepped building shapes.** The roof-break parts the heights come from say where a
-  roof steps (a tower on a podium, a penthouse); today a building takes the one
-  height that covers most of it.
 - **Roof shapes.** Read `roof:shape`, then take detailed roofs from the city's
   3D model where it has them: 86% of the 11,235 buildings in the `boston` area have real roofs in it (about a quarter pitched, a third
   stepped; PDDL). The plan, with the matching rule, the vertical rule and a cost of about +1.7 million triangles (half that with

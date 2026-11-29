@@ -1,6 +1,6 @@
 # The City of Boston 3D model: what its building files hold
 
-A feasibility study written on 27 November 2026 for drawing the city's building shapes (real roofs, stepped roofs) in the model. Nothing here is built yet; `docs/DATA_SOURCES.md` has the licence (PDDL) and `docs/ROADMAP.md` the plan. Paths in `<scratch>` were files on the author's machine and are not in the repository.
+A feasibility study written on 27 November 2026 for drawing the city's building shapes (real roofs, stepped roofs) in the model. The real roofs are not built yet. The stepped massing was built on 28 November 2026 from the roof-break parts the heights already use, not from these OBJ files (`tiers.py`; counts in `docs/DATA_SOURCES.md`); the model's own roofs would replace it where it has them. `docs/DATA_SOURCES.md` has the licence (PDDL) and `docs/ROADMAP.md` the plan. Paths in `<scratch>` were files on the author's machine and are not in the repository.
 
 Studied 27 November 2026. Read-only on the repository. Everything below is measured unless it says "estimate" or "not established".
 

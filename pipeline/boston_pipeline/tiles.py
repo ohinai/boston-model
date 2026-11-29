@@ -36,6 +36,7 @@ from .playgrounds import add_open_structure, add_plots
 from .roofs import add_roof, plan_roof
 from .sports import add_marks as add_sports_marks, plan as plan_sports
 from .streetfurniture import street_objects
+from .tiers import add_tiered
 from .trees import add_tree, describe
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL 1.0)"
@@ -699,6 +700,9 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             continue
         wall = colour_bytes(building.wall_colour)
         roof = colour_bytes(building.roof_colour)
+        if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
+            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index)
+            continue
         # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
         pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
         if pitched is None:

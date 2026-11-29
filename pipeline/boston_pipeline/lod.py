@@ -50,6 +50,7 @@ from .markings import ASPHALT
 from .mesh import FLOOR_HEIGHT, MAX_STOREYS, Mesh, MeshBuilder, add_walls, colour_bytes, srgb_to_linear, triangulate
 from .pavilions import roof_shape
 from .roofs import _plan as _roof_plan  # the eaves and the top of a pitched roof, without its triangles
+from .tiers import prisms
 from .tiles import ATTRIBUTION, COVERS, MATERIALS as TILE_MATERIALS, Context, _partition
 from .trees import TreeShape, describe
 
@@ -274,10 +275,13 @@ def add_buildings(builder: MeshBuilder, buildings: list[Building], origin) -> No
     for index, (building, bottom, top) in enumerate(kept):
         if index in hidden:
             continue
-        footprint = simplified_footprint(building.polygon)
-        floors = max(1, round((top - bottom) / FLOOR_HEIGHT))
-        add_walls(builder, footprint, bottom, top, origin, far_wall_colour(building.wall_colour, floors))
-        add_flat_checked(builder, footprint, top, origin, colour_bytes(building.roof_colour))
+        # A building whose roof steps is one block per roof height, each from the ground (see tiers.py).
+        blocks = prisms(building.tiers) if building.tiers else [(building.polygon, top)]
+        for polygon, block_top in blocks:
+            footprint = simplified_footprint(polygon)
+            floors = max(1, round((block_top - bottom) / FLOOR_HEIGHT))
+            add_walls(builder, footprint, bottom, block_top, origin, far_wall_colour(building.wall_colour, floors))
+            add_flat_checked(builder, footprint, block_top, origin, colour_bytes(building.roof_colour))
 
 
 # --- trees ------------------------------------------------------------------------------------------------------
