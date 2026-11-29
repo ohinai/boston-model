@@ -7,9 +7,10 @@ name = "Downtown pilot"
 description = "Boston Common, Beacon Hill, Downtown Crossing, Government Center, the Financial District and the waterfront"
 bbox = [-71.0760, 42.3500, -71.0480, 42.3640]
 
-# The City of Boston's building survey gives heights to buildings that have none (pipeline/boston_pipeline/cityheights.py, docs/DATA_SOURCES.md).
-# Delete this line to turn it off. The pilot lists it too, so that its tiles stay identical to the same tiles of `boston`.
-extra_sources = ["city_heights"]
+# The City of Boston's building survey gives heights to buildings that have none (pipeline/boston_pipeline/cityheights.py, docs/DATA_SOURCES.md),
+# and its 3D models give the buildings they match real roofs (city3d.py). Delete a word to turn that source off. The pilot lists the same
+# sources as `boston`, so that its tiles stay identical to the same tiles of `boston`.
+extra_sources = ["city_heights", "city3d"]
 
 [[pilot.places]]
 name = "Massachusetts State House"
@@ -67,8 +68,9 @@ description = "The pilot district, plus Back Bay, Kenmore, Fenway, the Longwood 
 bbox = [-71.1470, 42.3315, -71.0480, 42.3640]
 # Optional data beyond OpenStreetMap and the city's tree inventory. "brookline" adds the Town of Brookline's tree inventory
 # and building heights (pipeline/boston_pipeline/brookline.py), "city_heights" the City of Boston's surveyed building heights
-# (cityheights.py); see docs/DATA_SOURCES.md. Delete a word to turn that source off.
-extra_sources = ["brookline", "city_heights"]
+# (cityheights.py), "city3d" the City of Boston's 3D building models, which give real roofs (city3d.py); see docs/DATA_SOURCES.md.
+# Delete a word to turn that source off.
+extra_sources = ["brookline", "city_heights", "city3d"]
 
 [[boston.places]]
 name = "Massachusetts State House"

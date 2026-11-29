@@ -36,18 +36,23 @@ from .playgrounds import add_open_structure, add_plots
 from .roofs import add_roof, plan_roof
 from .sports import add_marks as add_sports_marks, plan as plan_sports
 from .streetfurniture import street_objects
+from .city3d import add_shell
 from .tiers import add_tiered
 from .trees import add_tree, describe
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL 1.0)"
 BROOKLINE_ATTRIBUTION = "Town of Brookline tree inventory and building footprints"
 CITY_ATTRIBUTION = "City of Boston Planning Department building heights"
+CITY3D_ATTRIBUTION = "City of Boston Planning Department 3D building models (CyberCity 3D and the Planning Department)"
 
 
 def attribution(area: dict | None = None) -> str:
     """The credit written into the tiles of an area: OpenStreetMap's, and the Town of Brookline's and the City of Boston's where the area uses their data."""
     sources = (area or {}).get("extra_sources", [])
-    return "; ".join([ATTRIBUTION, *([BROOKLINE_ATTRIBUTION] if "brookline" in sources else []), *([CITY_ATTRIBUTION] if "city_heights" in sources else [])])
+    return "; ".join(
+        [ATTRIBUTION, *([BROOKLINE_ATTRIBUTION] if "brookline" in sources else []), *([CITY_ATTRIBUTION] if "city_heights" in sources else []),
+         *([CITY3D_ATTRIBUTION] if "city3d" in sources else [])]
+    )
 
 ROAD_Z = -0.12  # carriageways sit a curb's height below the pavement
 WATER_Z = -0.6
@@ -596,6 +601,10 @@ def _semantics(ctx: Context, tx: int, ty: int, tile_box: Polygon, objects: list[
             entry["name"] = building.tags.get("name") or building.part_of_name
         if building.part_of:
             entry["part_of"] = building.part_of
+        if building.shells:
+            entry["model"] = building.shells[0].model  # the City of Boston's 3D model drawn in place of the outline (city3d.py)
+        elif building.absorbed_by:
+            entry["absorbed_by"] = building.absorbed_by  # drawn as part of that building's model
         buildings.append(entry)
     return {
         "tile": [tx, ty],
@@ -700,6 +709,13 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             continue
         wall = colour_bytes(building.wall_colour)
         roof = colour_bytes(building.roof_colour)
+        if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
+            for shell in building.shells:
+                add_shell(walls, roofs, shell, origin, wall, roof, feature=index)
+            for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
+                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True)
+                add_flat(roofs, piece, building.height, origin, roof, feature=index)
+            continue
         if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
             add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index)
             continue

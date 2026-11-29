@@ -35,6 +35,8 @@ def inspect(scene: Scene, x: float, y: float, radius: float = 10.0, sea: list[Po
             height=round(building.height, 2), height_source=building.height_source,
             **({"part_of": building.part_of} if building.part_of else {}),
             **({"roofs": sorted({round(h, 1) for _, h in building.tiers})} if building.tiers else {}),  # a roof that steps (tiers.py)
+            **({"models": [shell.model for shell in building.shells]} if building.shells else {}),  # the city's 3D model drawn instead (city3d.py)
+            **({"absorbed_by": building.absorbed_by} if building.absorbed_by else {}),
         )
     for way in scene.ways:
         add(LAYER_OF_SURFACE[way.surface], way.id, way.line.distance(point) - way.width / 2, way.tags, width=round(way.width, 2))
@@ -86,6 +88,10 @@ def _line(entry: dict, show_distance: bool) -> str:
         extra = f"  [{entry['height']} m tall, from {entry['height_source']}"
         if "roofs" in entry:
             extra += f", roofs at {', '.join(str(h) for h in entry['roofs'])} m"
+        if "models" in entry:
+            extra += f", drawn from the city's 3D model {', '.join(entry['models'])}"
+        if "absorbed_by" in entry:
+            extra += f", drawn as part of the city's 3D model of {entry['absorbed_by']}"
         extra += f", part of {entry['part_of']}]" if "part_of" in entry else "]"
     elif "width" in entry:
         extra = f"  [{entry['width']} m wide]"

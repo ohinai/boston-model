@@ -88,8 +88,8 @@ with the same name:
 | `rail` | Surface track | 0 |
 | `water` | Rivers, ponds, harbour | −0.6 m |
 | `curbs` | Vertical faces around roads and water | up to 0 |
-| `building_walls` | Walls, with per-vertex colour and facade UVs. A building whose roof steps (`tiers.py`) has a wall along every step, from the lower roof up to the higher one | |
-| `building_roofs` | Flat and pitched roofs (from `roof:shape`: gabled, hipped, pyramidal, skillion, mansard, gambrel, barrel, dome) and undersides, with per-vertex colour. The wall between the eaves and the ridge is in `building_walls` with UV (0, 0) | |
+| `building_walls` | Walls, with per-vertex colour and facade UVs. A building whose roof steps (`tiers.py`) has a wall along every step, from the lower roof up to the higher one. A building drawn from the City of Boston's 3D model (`city3d.py`) has the model's walls here, from the ground: one UV span for each flat wall face of the model, whatever its triangles | |
+| `building_roofs` | Flat and pitched roofs (from `roof:shape`: gabled, hipped, pyramidal, skillion, mansard, gambrel, barrel, dome) and undersides, with per-vertex colour. The wall between the eaves and the ridge is in `building_walls` with UV (0, 0). A building drawn from the City of Boston's 3D model has all the model's roof faces here, flat or sloped, which are also the faces of its dormers, chimneys and rooftop boxes | |
 | `trees` | Trees as low-poly shapes whose form, size and colour follow species and trunk size, with per-vertex colour | |
 | `furniture` | Benches, lamp posts, litter bins, drinking fountains, flagpoles, traffic signals, stop signs, post boxes, bicycle racks and bus stops, with per-vertex colour | |
 | `monuments` | Statues, sculptures, memorials, monuments, plaques and fountains. Placeholders of the right kind and size in the right place, not likenesses | |
@@ -176,7 +176,9 @@ of the whole feature, and `rings`, the outlines of the part inside this tile.
 A client uses them to say which park someone is standing in.
 `height_source` is `height` (a measured height tag), `levels` (storey count),
 `default` (a guess by building type), `override` or `town` (a height from the Town
-of Brookline's footprints). This file is where
+of Brookline's footprints) or `city` (the City of Boston's survey). A building drawn from the City of Boston's
+3D model has `model`, the city's model id; one the model of another building covers has `absorbed_by`, that building's id,
+and is not drawn as an outline (only as a block, for any part of it the model leaves uncovered). This file is where
 simulation will hang: signals, shop fronts and transit stops are positions and
 facts here long before they are models.
 

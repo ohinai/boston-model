@@ -164,6 +164,14 @@ recognises them at eye level.
   each, so its buildings stay one block. Still open: the wall colour and facade
   style come from the height the survey gave most of the building, not the tallest
   tier, so a glass tower on a brick podium can keep the podium's look.
+- **Real roofs.** The City of Boston's 3D models (CyberCity 3D and the Planning Department, from aerial photographs; PDDL) give
+  7,170 buildings of the `boston` area their own roofs and walls instead of an extruded outline: hips, gables, mansards,
+  dormers, chimneys, towers on podiums and set-backs, with the facade shader's windows on every wall. Each model stands on the
+  city's terrain mesh (the roof-break survey has no ground in Allston and Brighton), is matched to the building of the map it
+  overlaps most, is skipped where the map and the survey say the building has been rebuilt, and covers the buildings the map
+  splits a row into (9,266 more). What the models leave of an outline is drawn as a block. The tiles grow from 196 MB to 281 MB
+  and from 7.8 to 9.3 million triangles. Still open: the roof colour (every roof takes the building's palette colour, not
+  slate or copper), dormer and chimney colours, the 58 models with walls wound inside out, and Brookline.
 
 ### Still to do
 
@@ -212,10 +220,10 @@ After that, parks improve through notes: walk, press N, fix.
 
 ## Next: the rest of the pilot district
 
-- **Roof shapes.** Read `roof:shape`, then take detailed roofs from the city's
-  3D model where it has them: 86% of the 11,235 buildings in the `boston` area have real roofs in it (about a quarter pitched, a third
-  stepped; PDDL). The plan, with the matching rule, the vertical rule and a cost of about +1.7 million triangles (half that with
-  simplification), is in [CITY_3D_MODEL.md](CITY_3D_MODEL.md).
+- **Roof shapes where the city has no model.** The city's 3D models give real roofs to most of Boston (see "Real roofs" under
+  "Done so far"). Brookline has none: its buildings are blocks, and `roof:shape` is read only where a mapper set it. Detail the
+  models leave out: a hip or gable on the 1,108 models that are a single flat roof is not needed, but the walls of the 58 models
+  wound inside out are lost, and so are chimneys and dormers on the buildings the models do not match.
 - **Bridges and tunnels.** Footbridges over water are raised already. Raise
   bridges over roads and rail, road bridges and elevated roads to their real
   level and let walkers pass under them. Open up building passages.

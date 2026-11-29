@@ -72,8 +72,10 @@ What is not accurate yet:
   Brookline's public layers, which state no licence; they are used on the project
   owner's judgement (see docs/DATA_SOURCES.md). Brookline's trunk sizes and
   heights are less checked than Boston's.
-- Roofs are flat, and facades are drawn by rule from wall colour and storeys,
-  not from each building's real face.
+- Roofs are real where the City of Boston's 3D model matches the building (most of Boston,
+  none of Brookline) and flat elsewhere. Every roof takes its building's palette colour, not
+  slate or copper. Facades are drawn by rule from wall colour and storeys, not from each
+  building's real face.
 - Street widths are estimated from lane counts.
 - Tree heights and crown widths are estimates from species and trunk size, not
   measurements. You can walk under crowns, but trunks are solid.

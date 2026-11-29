@@ -228,6 +228,13 @@ class Building:
     # Set where the City of Boston's survey shows the roof stepping: the footprint cut into faces, each with its own roof
     # height in metres (tiers.py); `height` is then the highest of them. None is one roof at `height`.
     tiers: tuple[tuple[Polygon, float], ...] | None = None
+    # Set where the City of Boston's 3D model of the building was matched to it (city3d.py): the model's roofs and walls, which
+    # tiles.py draws in place of the extruded outline. `absorbed_by` is the id of the building whose model also covers this one
+    # (a row the city modelled as one), which is then not drawn.
+    shells: tuple = ()
+    absorbed_by: str | None = None
+    # Where a model replaces the outline, the part of the outline the models do not cover (a wing the survey missed), drawn as a block.
+    remainder: object = None
 
 
 @dataclass

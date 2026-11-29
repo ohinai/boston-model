@@ -11,7 +11,7 @@ from pathlib import Path
 
 from shapely.geometry import box
 
-from . import brookline, cityheights, fixes, inventory, lookup, osm, world
+from . import brookline, city3d, cityheights, fixes, inventory, lookup, osm, world
 from .features import Scene, classify
 from .tiles import build, sea_polygons
 
@@ -31,6 +31,11 @@ def _area(name: str) -> dict:
     return areas[name]
 
 
+def _city3d_dir() -> Path:
+    """Where the City of Boston's 3D model tiles and the models read from them are kept (shared by the areas)."""
+    return ROOT / "data" / "city3d"
+
+
 def _raw_path(name: str) -> Path:
     return ROOT / "data" / "raw" / name / "osm.json"
 
@@ -39,7 +44,7 @@ def _trees_path(name: str) -> Path:
     return ROOT / "data" / "raw" / name / "trees.json"
 
 
-EXTRA_SOURCES = ("brookline", "city_heights")  # what an area's `extra_sources` in areas.toml may list
+EXTRA_SOURCES = ("brookline", "city_heights", "city3d")  # what an area's `extra_sources` in areas.toml may list
 
 
 def _extra_sources(area: dict) -> list[str]:
@@ -96,6 +101,14 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
     scene = classify(elements)
     if city is not None:
         payload["city_steps"] = cityheights.step_buildings(scene, city[0])  # roofs that step, from the same parts (see tiers.py)
+    if "city3d" in _extra_sources(_area(name)):
+        # The city's 3D models of its buildings: their real roofs (city3d.py), standing on the city's terrain mesh.
+        models_file = _city3d_dir() / f"{name}.npz"
+        if models_file.exists():
+            models, payload["city3d_release"] = city3d.load(models_file)
+            payload["city3d"] = city3d.apply(scene, models, city3d.load_terrain(models_file))
+        else:
+            print(f"{models_file} not found; run `boston-pipeline fetch {name}` to download the City of Boston's 3D models")
     # The tree counts travel with the source payload, for the build summary.
     payload["tree_counts"] = inventory.reconcile(scene, other=(brookline.TREE_PREFIX,) if town else ())
     if town:
@@ -114,6 +127,8 @@ def cmd_fetch(args) -> None:
         brookline.fetch(bounds, _raw_path(args.area).parent, force=args.force)
     if "city_heights" in _extra_sources(_area(args.area)):
         cityheights.fetch(bounds, _raw_path(args.area).parent, force=args.force)
+    if "city3d" in _extra_sources(_area(args.area)):
+        city3d.fetch(tuple(_area(args.area)["bbox"]), _city3d_dir(), args.area, force=args.force)  # the area's own box, not the tiles' rounded one
 
 
 def cmd_build(args) -> None:
@@ -142,6 +157,12 @@ def cmd_build(args) -> None:
         print(
             f"  Stepped roofs from the City of Boston's parts: {steps['stepped']:,} of {steps['looked_at']:,} buildings drawn as tiers"
             f" (roofs per building: {steps['levels']})"
+        )
+    if models := payload.get("city3d"):
+        print(
+            f"  City of Boston 3D models: {models['drawn']:,} of {models['models']:,} buildings drawn from their model ({models['pitched']:,} with pitched roofs,"
+            f" {models['stepped']:,} stepped), {models['absorbed']:,} more covered by them, {models['remainders']:,} with a wing the models leave drawn as a block; set aside: {models['no building under']:,} with no building of the map under them,"
+            f" {models['height disagrees']:,} whose height disagrees, {models['no ground']:,} with no ground, {models['duplicate']:,} twins, {models['outline not covered']:,} with the outline not covered)"
         )
     if survey := payload.get("city_heights"):
         print(
