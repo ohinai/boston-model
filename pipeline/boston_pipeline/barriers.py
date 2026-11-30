@@ -6,7 +6,9 @@ runs into posts, the underside of a rail) are not drawn, so a long fence stays c
 
 A fence is drawn in one of two ways. Where its tags say it is a metal railing (`material`
 iron, steel or metal, up to 1.8 m tall) it is a wrought-iron picket fence: a row of thin
-spear-headed bars between a top and a bottom rail, on posts with a cap. Any other fence
+spear-headed bars between a top and a bottom rail, on posts with a cap. A fence
+with `fence:style=cast_iron_ornate` (the Public Garden's street fence) has close heavy balusters with fleur-de-lis
+heads, a band at the foot and posts on granite blocks (`_ornate_fence`). Any other fence
 is the plain post-and-rail kind. A chain is ball-topped posts with a chain that sags
 between them.
 
@@ -239,6 +241,70 @@ def _iron_fence(parts, line, height, colour) -> None:
         bars.append(a + t[:, None] * along)
     if bars:
         _cones(parts, colour, np.concatenate(bars), low_rail, height, IRON_BAR_RADIUS, 3, math.pi / 2)
+
+
+# The Public Garden's street fence, cast iron, drawn when a fence's `material` is ORNATE_MATERIAL (features.py sets
+# it from the project's own tag `fence:style=cast_iron_ornate`; set through a file in fixes/). Measured from the
+# project owner's photographs of 28 November 2026: heavy round balusters about 13 cm apart (3.5 cm thick), each
+# carrying a fleur-de-lis spearhead above a thick top rail, large and small ones alternating; a solid band along the
+# foot (the real one is pierced with hearts); a post every 16 or 17 balusters (about 2.3 m) on a light granite block.
+ORNATE_MATERIAL = "cast_iron_ornate"
+ORNATE_PANEL = 2.3  # between post centres, as near as a whole number of balusters fits
+ORNATE_SPACING = 0.13  # between baluster centres, from the photographs (12 to 14 cm; 16 to a 2.3 m panel)
+ORNATE_BAR_FOOT, ORNATE_BAR_TOP = 0.027, 0.024  # circumradius of a three-sided baluster at its foot and under the rail
+ORNATE_BAND = (0.10, 0.22)  # the foot band's lowest and highest points above the ground
+ORNATE_BAND_CAP = 0.04  # the moulding on top of the band
+ORNATE_RAIL = (0.085, 0.07)  # top rail: across, tall
+ORNATE_TALL, ORNATE_SHORT = (0.19, 0.05), (0.105, 0.036)  # finials: height above the rail, radius of the base
+ORNATE_TIP_BELOW_POST = 0.05  # the tall finials end this far below the posts' tips, which are the fence's `height`
+ORNATE_POST_RADIUS, ORNATE_POST_CAP = 0.08, 0.14  # a square post, centre to corner; the height of its pointed cap
+ORNATE_BLOCK, ORNATE_BLOCK_HIGH = 0.32, 0.26  # the granite block under a post
+ORNATE_STONE = "#bdb5a6"  # light warm granite
+ORNATE_POST_GAP = 0.09  # no baluster this close to a post's centre
+
+
+def _ornate_fence(parts, line, height, colour, stone=None) -> None:
+    """The Public Garden's cast-iron fence: close round balusters with alternating tall and short fleur-de-lis
+    heads, a heavy top rail, a solid band at the foot and posts on granite blocks, in about 90 triangles a metre."""
+    posts = _stations(line, ORNATE_PANEL)
+    stone = stone if stone is not None else colour_bytes(ORNATE_STONE)
+    top = height - ORNATE_TIP_BELOW_POST - ORNATE_TALL[0]  # the top of the top rail
+    band0, band1 = ORNATE_BAND
+    shaft_top = top - ORNATE_RAIL[1] / 2
+    for a, b in _segments(line):
+        _beam(parts, colour, (*a, top - ORNATE_RAIL[1] / 2), (*b, top - ORNATE_RAIL[1] / 2), *ORNATE_RAIL)
+        _beam(parts, colour, (*a, (band0 + band1) / 2), (*b, (band0 + band1) / 2), 0.05, band1 - band0)
+        _beam(parts, colour, (*a, band1 + ORNATE_BAND_CAP / 2), (*b, band1 + ORNATE_BAND_CAP / 2), 0.07, ORNATE_BAND_CAP)
+    base = band1 + ORNATE_BAND_CAP
+    tall, short = [], []
+    for a, b in _spans(line, posts):
+        along = b - a
+        length = float(np.hypot(*along))
+        room = length - 2 * ORNATE_POST_GAP
+        if room < ORNATE_SPACING / 2:
+            continue
+        count = max(1, round(room / ORNATE_SPACING))
+        t = (ORNATE_POST_GAP + (np.arange(count) + 0.5) * room / count) / length
+        points = a + t[:, None] * along
+        tall.append(points[0::2])
+        short.append(points[1::2])
+    tall = np.concatenate(tall) if tall else np.empty((0, 2))
+    short = np.concatenate(short) if short else np.empty((0, 2))
+    everyone = np.concatenate([tall, short])
+    _frusta(parts, colour, everyone, base, shaft_top, ORNATE_BAR_FOOT, ORNATE_BAR_TOP, 3, math.pi / 2)
+    for xy, (rise, radius) in ((tall, ORNATE_TALL), (short, ORNATE_SHORT)):
+        _cones(parts, colour, xy, top, top + rise, radius, 4)  # four-sided: a head seen edge-on is still a spearhead
+    # Posts, standing on blocks that are turned to the fence.
+    cap_from = height - ORNATE_POST_CAP
+    _frusta(parts, colour, posts, ORNATE_BLOCK_HIGH, cap_from, ORNATE_POST_RADIUS, ORNATE_POST_RADIUS, 4)
+    _cones(parts, colour, posts, cap_from, height, ORNATE_POST_RADIUS * 1.15, 4)
+    spans = _spans(line, posts)
+    for k, post in enumerate(posts):
+        a, b = spans[min(k, len(spans) - 1)] if spans else (post, post + (1.0, 0.0))
+        d = (b - a) / max(float(np.hypot(*(b - a))), 1e-9)
+        axes = np.array([[*d, 0.0], [-d[1], d[0], 0.0], [0.0, 0.0, 1.0]])
+        half = np.array([ORNATE_BLOCK, ORNATE_BLOCK, ORNATE_BLOCK_HIGH]) / 2
+        _block(parts, stone, np.array([*post, ORNATE_BLOCK_HIGH / 2]), axes, half, _BOTTOM)
 
 
 def _chain(parts, line, height, colour) -> None:
@@ -614,7 +680,10 @@ def add_barrier(
         return
     parts = _Parts()
     if kind == "fence":
-        draw = _iron_fence if _is_iron((material or "").lower(), height) else _fence
+        if (material or "").lower() == ORNATE_MATERIAL:
+            draw = _ornate_fence
+        else:
+            draw = _iron_fence if _is_iron((material or "").lower(), height) else _fence
         draw(parts, line, height, colour_bytes(colour or FENCE_COLOUR))
     elif kind == "chain":
         _chain(parts, line, height, colour_bytes(colour or FENCE_COLOUR))

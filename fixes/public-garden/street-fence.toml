@@ -1,0 +1,68 @@
+# The Public Garden's cast-iron street fence: the 13 boundary ways (1,194 m) get the project's own tag
+# fence:style=cast_iron_ornate, which makes barriers.py draw close balusters, fleur-de-lis heads and posts on granite
+# blocks. The gates in the fence are not listed and stay gates.
+
+["w824215989"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35268347, -71.06798068]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824215994"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.352524, -71.0708529]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w823996346"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35254165, -71.06868035]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824020987"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35212938, -71.0706407]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824215991"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35230375, -71.06985195]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w823996347"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35558384, -71.07142818]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824207737"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35361257, -71.06818661]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824207746"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35551256, -71.06923519]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824215996"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35324665, -71.07121424]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824215998"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35424665, -71.07170574]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824216000"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35516743, -71.07215374]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824216002"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35584875, -71.07021006]
+set = { "fence:style" = "cast_iron_ornate" }
+
+["w824216003"]
+why = "The Public Garden's street fence is one continuous historic cast-iron fence: heavy round balusters about 13 cm apart, alternating large and small fleur-de-lis heads above a thick top rail, a pierced band along the foot, and posts on granite blocks, as the project owner's own photographs of 28 November 2026 show (flash, at night; 20261128_181727, _181730, _181733, _181735). The photographs do not record where along the fence they were taken, so this fix assumes the one design runs all round the Garden: all thirteen ways lying on the park boundary carry the same tags (barrier=fence, material=iron, height=1.5, colour=black). The pierced foot band is drawn solid."
+at = [42.35474997, -71.06881848]
+set = { "fence:style" = "cast_iron_ornate" }

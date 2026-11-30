@@ -24,6 +24,7 @@ import { Geo } from './geo';
 import { Notepad } from './notepad';
 import { type NoteContext, buildCommit, siteUrl } from './notes';
 import { Input, Player, isTyping } from './player';
+import { tickWater } from './water';
 
 const HORIZON = new Color('#c5d6e4');
 const ZENITH = new Color('#3d76bf');
@@ -401,6 +402,7 @@ async function boot(): Promise<void> {
     if (started) player.update(dt, input);
     else input.takeLook();
     player.applyTo(camera);
+    tickWater(now / 1000);
     fitNearPlane();
     sky.position.copy(camera.position);
 

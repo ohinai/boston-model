@@ -18,6 +18,7 @@ import math
 import re
 import shutil
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -35,6 +36,10 @@ RETRY_PAUSE = audit.RETRY_PAUSE
 POLITE_PAUSE = 0.3  # seconds between API requests
 DOWNLOAD_PAUSE = 1.0  # between image downloads; the image servers answer 429 to faster clients
 BACKOFF = 30  # seconds to wait after a refused download before the whole sequence of tries is repeated
+# The API answers 429 (Too Many Requests) to a client that asks too fast, and goes on doing so for a minute or
+# more. After a 429 wait as long as its Retry-After header asks, else this long, twice as long the next time.
+RATE_LIMIT_PAUSE = 30
+RATE_LIMIT_CAP = 180  # never wait longer than this for one try, whatever the header says
 ROUNDS = 2
 
 GRID_SPACING = 150.0  # centres of the geosearch queries, metres
@@ -254,12 +259,23 @@ def search_centres(geometry, spacing: float = GRID_SPACING, radius: float = SEAR
     return centres
 
 
+def retry_pause(error: Exception | None, attempt: int) -> float:
+    """Seconds to wait before try number `attempt` (1 is the second try), given what the last try failed with."""
+    if not (isinstance(error, urllib.error.HTTPError) and error.code == 429):
+        return RETRY_PAUSE
+    try:
+        asked = float(error.headers.get("Retry-After"))
+    except (AttributeError, TypeError, ValueError):
+        asked = RATE_LIMIT_PAUSE * 2 ** (attempt - 1)
+    return min(max(asked, RETRY_PAUSE), RATE_LIMIT_CAP)
+
+
 def get_json(params: dict) -> dict:
     url = API + "?" + urllib.parse.urlencode(params)
     last_error: Exception | None = None
     for attempt in range(ATTEMPTS):
         if attempt:
-            time.sleep(RETRY_PAUSE)
+            time.sleep(retry_pause(last_error, attempt))
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60) as reply:
                 data = json.loads(reply.read().decode("utf-8"))
@@ -310,15 +326,26 @@ def find_pages(geometry, park: str, cache_dir: Path, force: bool = False) -> dic
     cache = cache_dir / f"query_{slug(park)}.json"
     if cache.exists() and not force:
         return json.loads(cache.read_text(encoding="utf-8"))["pages"]
-    pages: dict = {}
-    centres = search_centres(geometry)
-    print(f"searching Wikimedia Commons around {len(centres)} points ...")
+    centres = [list(centre) for centre in search_centres(geometry)]
+    # What an interrupted search got as far as is kept beside the cache, so that running it again
+    # carries on from there and does not ask the API for the same points twice.
+    partial = cache_dir / f"query_{slug(park)}.partial.json"
+    pages, done = {}, 0
+    if partial.exists() and not force:
+        kept = json.loads(partial.read_text(encoding="utf-8"))
+        if kept.get("centres") == centres:
+            pages, done = kept["pages"], int(kept["done"])
+    print(f"searching Wikimedia Commons around {len(centres)} points ..." + (f" ({done} already done)" if done else ""))
+    cache_dir.mkdir(parents=True, exist_ok=True)
     for n, (lat, lon) in enumerate(centres, 1):
+        if n <= done:
+            continue
         count = query_centre(lat, lon, pages)
         print(f"  {n}/{len(centres)}: {count} files ({len(pages)} distinct so far)")
+        partial.write_text(json.dumps({"park": park, "centres": centres, "done": n, "pages": pages}), encoding="utf-8")
         time.sleep(POLITE_PAUSE)
-    cache_dir.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"park": park, "centres": centres, "pages": pages}), encoding="utf-8")
+    partial.unlink(missing_ok=True)
     return pages
 
 

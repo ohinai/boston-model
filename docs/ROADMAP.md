@@ -172,15 +172,47 @@ recognises them at eye level.
   splits a row into (9,266 more). What the models leave of an outline is drawn as a block. The tiles grow from 196 MB to 281 MB
   and from 7.8 to 9.3 million triangles. Still open: the roof colour (every roof takes the building's palette colour, not
   slate or copper), dormer and chimney colours, the 58 models with walls wound inside out, and Brookline.
+- **Second ground check, and the owner's photographs (30 November 2026).** The Public Garden's 30 photographs were
+  compared again with today's model, and Boston Common's 40 for the first time (45 usable in all). Of about 100 things
+  the first Garden check found, a third are fixed, over a quarter partly, a quarter still stand. What this round drew
+  from the checks and from 35 photographs the project owner took on the Esplanade and at the Garden's fence:
+  - Willows are a low mound of narrow strands in three tiers on a short trunk that forks into heavy limbs (they were a
+    dome with a fringe of metre-wide triangles). Mature round, oval and vase trees stand on a forking trunk and limbs
+    that carry the foliage in clumps, so a walker looks under the crowns (`trees.py`). Triangles in the pilot: +9.9%
+    for the whole round, most of it trees and the fence.
+  - Water has ripples, reflects the sky by angle and glints under the sun; a pond mirrors its dark banks
+    (`web/src/water.ts`).
+  - Wall materials come from the City of Boston's assessment records (PDDL; `assessor.py`): 4,190 of the pilot's 5,048
+    buildings, brick 56% to 72%, so Beacon Hill and Back Bay are brick and not a random mix.
+  - The Garden's street fence is drawn as the cast-iron fence it is (`fence:style=cast_iron_ornate`), with 575 m of
+    hedge behind it and 1,152 m of brick sidewalk outside it traced from the MassGIS leaf-off photographs of 2023 and
+    2025 (`fixes/public-garden/street-*`).
+  - Asphalt park paths are darker and warm, which reads neutral in shade (they came out pale blue-grey).
+  - `ground` waits out Wikimedia's rate limit and carries on an interrupted search.
 
 ### Still to do
 
 **Draw what the data has, and what it does not**
 
-- The clipped yew hedges behind the street fences are not in the data; the
-  MassGIS leaf-off imagery would show them. Gates are plain: no arched
-  overthrow or scrollwork, and a gate between two buildings shows only its leaves.
-- Lamps on stone piers, in their real style.
+- Gates are plain: no arched overthrow or scrollwork, and a gate between two
+  buildings shows only its leaves. The Garden's fence has no pierced band at its
+  foot, plain pyramids for its fleur-de-lis heads, and no hedge on the Charles
+  Street side or along half of Arlington Street, where the aerial was unclear.
+- Lamps. Both parks' checks (11 photographs) call the park lamp a thin plain post
+  where the real ones are heavy cast iron with a fluted base; the Esplanade's are
+  tall plain poles with a box head. The park lamp is one of the three hand-made
+  assets, which are tabled, so this needs the owner's word.
+- Park buildings and monuments on the Common, all drawn as stand-ins: the Parkman
+  Bandstand (a white domed colonnade, drawn as a small green-roofed gazebo), the
+  Soldiers and Sailors Monument (a plain shaft), the Frog Pond pavilion, the two
+  garage entrance pavilions, the carousel, the Embrace memorial.
+- Brick paths and plazas on the Common that the data gives no surface for; dirt
+  infields and tall fences round its ball fields.
+- Along the river: the yellow dashed centre line on the bike path, the green
+  picket fence between the path and Storrow Drive at Boston University (not in
+  the data), benches on concrete pads, the natural banks with shrubs.
+- Clipped evergreens in the Garden are drawn taller than wide; the photographs
+  show broad mounds. Their height is a guess (they were found from the air).
 - The skyline and landmark buildings, such as the Arlington Street Church
   spire. The data has no tower parts or heights for it or for Emmanuel Church,
   so this needs part outlines from a source we may use.
@@ -192,8 +224,9 @@ recognises them at eye level.
 
 - Audit Boston Common and the rest of the pilot's parks, and turn what the
   checks confirm into fixes.
-- Run the ground check on Boston Common, and act on what the Public Garden
-  check finds. Most of it will be things the pipeline does not draw yet.
+- The ground checks' findings are in `data/ground/pilot/*/findings.json` and
+  `data/ground-common/pilot/*/findings.json` on the machine that ran them (not
+  committed). Run the check again after the next round to see what moved.
 - Build the MassGIS leaf-off imagery into the audit. With the leaves off, path
   widths, beds, benches and trunk positions can be checked, which the leaf-on
   photograph cannot show.

@@ -1,0 +1,44 @@
+["w801839130"]
+why = "The sidewalk along the Garden's street fence, Arlington Street from the fence's north half round the Beacon Street corner, is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.352771, -71.071017]
+set = { surface = "brick" }
+
+["w825070909"]
+why = "The sidewalk along the Garden's street fence, Beacon Street, west part, is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.352374, -71.069313]
+set = { surface = "brick" }
+
+["w839074136"]
+why = "The sidewalk along the Garden's street fence, Beacon Street, east part to the Charles Street corner, is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2025 and 2023 (2023 has deep shadow over the middle third, 2025 does not)), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.352407, -71.069151]
+set = { surface = "brick" }
+
+["w801839126"]
+why = "The sidewalk along the Garden's street fence, Arlington Street, middle, is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.354758, -71.071986]
+set = { surface = "brick" }
+
+["w801839128"]
+why = "The sidewalk along the Garden's street fence, Arlington Street, south part (tagged paving_stones), is red-brown brick, not paving_stones: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.355349, -71.072271]
+set = { surface = "brick" }
+
+["w823996344"]
+why = "The sidewalk along the Garden's street fence, the Arlington and Boylston corner (tagged paving_stones), is red-brown brick, not paving_stones: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.355434, -71.072210]
+set = { surface = "brick" }
+
+["w696461014"]
+why = "The sidewalk along the Garden's street fence, Boylston Street, west part (tagged asphalt), is red-brown brick, not asphalt: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.355654, -71.071202]
+set = { surface = "brick" }
+
+["w824207749"]
+why = "The sidewalk along the Garden's street fence, Boylston Street, middle and east (tagged concrete), is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.356007, -71.069574]
+set = { surface = "brick" }
+
+["w824215984"]
+why = "The sidewalk along the Garden's street fence, Charles Street (a red brick band hugging the fence, grey concrete beyond it), is red-brown brick, not concrete: it reads red-brown against the grey concrete beside it on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (clear on 2023 and 2025), and the owner's photographs of 28 November 2026 show a red brick sidewalk outside the fence. Imagery credit: MassGIS."
+at = [42.353176, -71.067929]
+set = { surface = "brick" }

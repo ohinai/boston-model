@@ -1,5 +1,6 @@
 import { type Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { water } from './water';
 
 /*
  * Levels of detail. The pipeline writes, besides the full tiles, a much simpler model of every tile (pipeline/
@@ -204,6 +205,7 @@ export class Lod {
         vertexColors: source.vertexColors,
         flatShading: true, // the cells carry no normals: every face is shaded flat, as in the tiles
       });
+      if (WET.has(layer)) water(material as MeshStandardMaterial);
       this.materials.set(layer, material);
     }
     source.dispose();

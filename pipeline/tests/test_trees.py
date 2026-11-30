@@ -9,6 +9,13 @@ from boston_pipeline.trees import CROWN_BASE, EVERGREEN_FORMS, FORMS, TreeShape,
 # The most triangles any tree may take. A crown is a skin with lobes seated on it, and the detail grows with its
 # width (a sapling takes about 40, a big elm about 200, the biggest weeping willow, which has hundreds of strands, 600).
 MAX_TRIANGLES = 600
+# A big willow is a core plus several hundred fine strands draped over its mound: it may take up to 6,000
+# (a small weeping cherry stays under about 1,200).
+MAX_WEEPING_TRIANGLES = 6000
+
+
+def budget(form):
+    return MAX_WEEPING_TRIANGLES if form == "weeping" else MAX_TRIANGLES
 
 CM = 100 / math.pi  # girth (m) to diameter (cm): d = circumference * CM
 
@@ -132,7 +139,7 @@ def test_limits_ground_budget_and_feature(form, height):
     s = shape(form, height, trunk=0.1 + height / 60)
     for seed in range(5):
         mesh = build(s, seed=seed, feature=9)
-        assert len(mesh.indices) > 0 and len(mesh.indices) // 3 <= MAX_TRIANGLES
+        assert len(mesh.indices) > 0 and len(mesh.indices) // 3 <= budget(form)
         east, north, up = enu(mesh).T
         assert up.min() >= -1e-6 and up.max() <= height * 1.03
         assert np.hypot(east - 3.0, north + 4.0).max() <= s.crown_width / 2 * 1.25 + 1e-6
@@ -155,7 +162,7 @@ def test_every_form_reaches_near_its_height_and_is_young_tree_single_lobe(form):
 def test_triangle_counts_are_in_the_expected_range():
     for form in FORMS:
         count = len(build(shape(form)).indices) // 3
-        assert 40 <= count <= MAX_TRIANGLES, (form, count)
+        assert 40 <= count <= budget(form), (form, count)
 
 
 @pytest.mark.parametrize("form", [f for f in FORMS if f != "conifer"])
@@ -234,15 +241,16 @@ def test_vase_foliage_is_higher_than_round_and_trunk_and_limbs_show():
         assert foliage_z(shape("vase", 20.0), seed).min() > foliage_z(shape("round", 20.0), seed).min() + 1.0
     parts = _assemble(shape("vase", 20.0))
     assert sum(p.kind == "limb" for p in parts) >= 3
-    # The trunk forks just under the crown, so the limbs show from below.
-    assert parts[0].positions[:, 2].max() == pytest.approx(shape("vase", 20.0).crown_base, abs=0.02 * 20.0)
+    # The trunk forks low (a mature park tree), 2 to 4 m up, and the limbs carry the foliage above it.
+    assert 2.2 - 1e-6 <= parts[0].positions[:, 2].max() <= 4.2 + 1e-6
+    assert parts[0].positions[:, 2].max() < shape("vase", 20.0).crown_base
 
 
 # Changed: the weeping form is now a dome plus a hanging skirt (not lobes plus narrow cones), so
 # "foliage" includes the skirt and the lowest foliage is its hem.
 def test_weeping_foliage_reaches_low():
     for seed in range(5):
-        assert 1.0 <= foliage_z(shape("weeping", 15.0), seed).min() <= 3.2
+        assert 0.8 - 1e-6 <= foliage_z(shape("weeping", 15.0), seed).min() <= 3.2
 
 
 @pytest.mark.parametrize("height", [8.0, 15.0, 22.0])
@@ -253,7 +261,7 @@ def test_weeping_is_one_broad_drooping_mound_not_a_cone(height):
         pos = np.concatenate([p.positions for p in parts if p.kind in FOLIAGE])
         widest = 2 * np.hypot(pos[:, 0], pos[:, 1]).max()
         assert widest >= 0.85 * s.crown_width and widest <= 1.1 * s.crown_width + 1e-6
-        assert 1.0 <= pos[:, 2].min() <= 3.2
+        assert 0.8 - 1e-6 <= pos[:, 2].min() <= 3.2
         assert 2 * foliage_radius_at(s, 0.45 * height, seed) >= 0.7 * s.crown_width
         assert pos[:, 2].max() == pytest.approx(height, abs=0.05 * height)
 
@@ -262,38 +270,31 @@ def test_weeping_hem_is_ragged_and_skirt_is_visible_from_inside():
     s = shape("weeping", 15.0, trunk=0.3)
     parts = _assemble(s, 4)
     skirt = [p for p in parts if p.kind == "skirt"]
-    assert len(skirt) == 2  # an outer ring of strands and an inner one
+    assert len(skirt) == 3  # an inner tier of strands, a middle one and an outer one
     for p in skirt:
-        hem = np.unique(np.round(p.positions[p.positions[:, 2] < 4, 2], 3))
-        assert len(hem) >= 5 and hem.min() >= 1.2 - 1e-6 and hem.max() <= 3.0 + 1e-6
-        # The first half faces away from the axis, the second half is the same strands facing in, a hand's width nearer
-        # the trunk so the two never share a plane (sharing one made the shadow map stripe them).
+        low = p.positions[p.positions[:, 2] < 4, 2]
+        assert len(np.unique(np.round(low, 3))) >= 5 and low.min() >= 0.8 - 1e-6 and low.min() <= 2.8 + 1e-6
+        # The first half faces away along each vertex's normal, the second half is the same strands facing the other
+        # way, a hair behind them so the two never share a plane (sharing one made the shadow map stripe them).
         half = len(p.faces) // 2
-
-        def signed(face):
-            a, b, c = p.positions[face]
-            return np.cross(b - a, c - a)
-
-        for out, back in zip(p.faces[:half], p.faces[half:]):
-            a, b, c = p.positions[out]
-            centroid = (a + b + c) / 3
-            assert np.dot(signed(out), [centroid[0], centroid[1], 0]) > 0
-            assert np.dot(signed(back), [centroid[0], centroid[1], 0]) < 0
-            gap = np.hypot(*p.positions[out, :2].T).mean() - np.hypot(*p.positions[back, :2].T).mean()
-            assert 0.01 < gap < 0.2
-        top, bottom = p.positions[:, 2] > 5, p.positions[:, 2] < 5
-        assert np.hypot(*p.positions[top, :2].T).mean() > np.hypot(*p.positions[bottom, :2].T).mean()
+        n = len(p.positions) // 2
+        a, b, c = (p.positions[p.faces[:, i]] for i in range(3))
+        along = np.einsum("ij,ij->i", np.cross(b - a, c - a), p.normals[p.faces[:, 0]])
+        assert (along[:half] > 0).all() and (along[half:] > 0).all()  # every face faces the way its normals say
+        assert np.array_equal(p.normals[:n], -p.normals[n:])
+        gap = np.linalg.norm(p.positions[:n] - p.positions[n:], axis=1)
+        assert (gap > 0).all() and (gap < 0.05).all()
 
 
-def test_weeping_trunk_rises_to_half_height_with_limbs_and_colours_darken_downward():
+def test_weeping_trunk_is_short_and_forks_low_with_limbs_and_colours_darken_downward():
     s = shape("weeping", 15.0, trunk=0.3)
     parts = _assemble(s, 1)
-    assert parts[0].kind == "trunk" and parts[0].positions[:, 2].max() == pytest.approx(0.4 * 15.0)
-    assert sum(p.kind == "limb" for p in parts) == 4
+    assert parts[0].kind == "trunk" and parts[0].positions[:, 2].max() == pytest.approx(0.17 * 15.0)  # short: forks low
+    assert 3 <= sum(p.kind == "limb" for p in parts)
     skirt = next(p for p in parts if p.kind == "skirt")
     z = skirt.positions[:, 2]
     brightness = skirt.colours[:, :3].sum(axis=1, dtype=float)
-    assert brightness[z > 8].mean() > brightness[z < 4].mean()
+    assert brightness[z > 8].mean() > brightness[z < 4].mean()  # lighter at the top of the strands
 
 
 def test_weeping_geometry_is_deterministic_and_within_budget_for_big_and_small_trees():
@@ -301,7 +302,7 @@ def test_weeping_geometry_is_deterministic_and_within_budget_for_big_and_small_t
         s = shape("weeping", height, width=height, trunk=trunk)
         a, b = build(s, seed=2), build(s, seed=2)
         assert np.array_equal(a.positions, b.positions) and np.array_equal(a.colours, b.colours)
-        assert len(a.indices) // 3 <= MAX_TRIANGLES
+        assert len(a.indices) // 3 <= MAX_WEEPING_TRIANGLES
         assert not np.array_equal(a.positions, build(s, seed=3).positions)
 
 
@@ -345,7 +346,7 @@ def test_described_trees_build_within_budget():
         for d in (8, 30, 100):
             s = describe({"species": species, "circumference": girth(d)}, 1)
             mesh = build(s)
-            assert len(mesh.indices) // 3 <= MAX_TRIANGLES
+            assert len(mesh.indices) // 3 <= (MAX_WEEPING_TRIANGLES if s.form == "weeping" else MAX_TRIANGLES)
             assert enu(mesh)[:, 2].max() <= s.height * 1.03
 
 
@@ -366,3 +367,61 @@ def test_pendula_as_a_species_name_is_not_a_weeping_tree():
     assert describe({"species": "Fagus sylvatica 'Pendula'"}).form == "weeping"
     assert describe({"species": "Fagus sylvatica f. pendula"}).form == "weeping"
 
+
+
+def _strands(count, radius=8.0, seed=1, lo=0.7, hi=0.97, hem=(0.8, 2.8)):
+    """The curtain's first half (the strands facing out) as a list of (rows, 2, 3) arrays: left and right edge per row."""
+    from boston_pipeline.trees import _fringe
+
+    p, n, f, light, rows = _fringe(18.0, radius, count, seed, lo, hi, hem[0], hem[1], 0.7)
+    out, at = [], 0
+    for r in rows:
+        out.append(p[at: at + 2 * r].reshape(r, 2, 3))
+        at += 2 * r
+    assert at == len(p) // 2
+    return out
+
+
+def test_strands_are_fine_ribbons_no_wider_than_a_hand():
+    for count in (30, 90):
+        for strand in _strands(count):
+            width = np.linalg.norm(strand[:, 0] - strand[:, 1], axis=1)
+            assert width.max() <= 0.35 and width[0] > 0.1  # fine at the top, never a paper icicle
+            assert width[-1] == 0  # and each comes to a point
+            assert (np.diff(width) <= 1e-9).all()  # narrowing all the way down
+
+
+def test_strands_drape_over_the_mound_then_hang_straight_down_to_a_ragged_hem():
+    strands = _strands(120)
+    tips = np.array([s[-1, 0] for s in strands])
+    assert tips[:, 2].min() >= 0.8 - 1e-9 and tips[:, 2].max() <= 2.8 + 1e-9
+    assert len(np.unique(np.round(tips[:, 2], 2))) > 60  # every one its own length
+    for s in strands:
+        c = s.mean(axis=1)
+        assert (np.diff(c[:, 2]) <= 1e-9).all()  # never going up
+        assert 3 <= len(c) <= 6  # a handful of segments each
+    # Strands start on the mound, well in from the rim, and end hanging out at the rim.
+    start_r = np.array([np.hypot(*s[0].mean(axis=0)[:2]) for s in strands])
+    end_r = np.array([np.hypot(*s[-1, 0][:2]) for s in strands])
+    assert start_r.mean() < end_r.mean() and end_r.max() <= 8.0 * 1.2 and start_r.min() < 0.55 * 8.0
+
+
+def test_tiers_hang_at_different_radii_and_inner_tiers_are_darker():
+    from boston_pipeline.trees import _fringe
+
+    inner = _fringe(18.0, 8.0, 60, 1, 0.12, 0.5, 1.6, 3.6, 0.42, 1)
+    outer = _fringe(18.0, 8.0, 60, 1, 0.72, 0.97, 0.8, 2.8, 0.78, 3)
+    low = lambda t: np.hypot(*t[0][t[0][:, 2] < 5][:, :2].T).mean()
+    assert low(inner) < 0.7 * low(outer)
+    assert inner[3].mean() < outer[3].mean()
+
+
+def test_a_small_weeping_tree_gets_fewer_and_shorter_strands():
+    small = shape("weeping", 5.0, width=5.0, trunk=0.12)
+    big = shape("weeping", 18.0, width=18.7, trunk=0.5)
+    count = lambda s: sum(len(p.faces) for p in _assemble(s, 3) if p.kind == "skirt")
+    assert count(small) < 0.15 * count(big)
+    for seed in range(4):
+        assert sum(len(p.faces) for p in _assemble(small, seed)) <= 1200
+        assert sum(len(p.faces) for p in _assemble(big, seed)) <= MAX_WEEPING_TRIANGLES
+    assert sum(len(p.faces) for p in _assemble(shape("weeping", 25.0, width=26.0, trunk=0.6), 1)) <= MAX_WEEPING_TRIANGLES

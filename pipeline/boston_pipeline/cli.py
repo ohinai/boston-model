@@ -11,7 +11,7 @@ from pathlib import Path
 
 from shapely.geometry import box
 
-from . import brookline, city3d, cityheights, fixes, inventory, lookup, osm, world
+from . import assessor, brookline, city3d, cityheights, fixes, inventory, lookup, osm, world
 from .features import Scene, classify
 from .tiles import build, sea_polygons
 
@@ -44,7 +44,7 @@ def _trees_path(name: str) -> Path:
     return ROOT / "data" / "raw" / name / "trees.json"
 
 
-EXTRA_SOURCES = ("brookline", "city_heights", "city3d")  # what an area's `extra_sources` in areas.toml may list
+EXTRA_SOURCES = ("brookline", "city_heights", "city3d", "assessor")  # what an area's `extra_sources` in areas.toml may list
 
 
 def _extra_sources(area: dict) -> list[str]:
@@ -85,6 +85,14 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
             city = cityheights.footprints(json.loads(city_file.read_text(encoding="utf-8")))
         else:
             print(f"{city_file} not found; run `boston-pipeline fetch {name}` to download the City of Boston's building heights")
+    # The City of Boston's property assessment: what the walls are made of.
+    parcels = None
+    if "assessor" in _extra_sources(_area(name)):
+        parcels_file = _raw_path(name).parent / assessor.FILE
+        if parcels_file.exists():
+            parcels = assessor.parcels(json.loads(parcels_file.read_text(encoding="utf-8")))
+        else:
+            print(f"{parcels_file} not found; run `boston-pipeline fetch {name}` to download the City of Boston's property assessment")
     try:
         applied = fixes.apply(elements, fixes.load(FIXES))
     except fixes.FixError as error:
@@ -98,6 +106,10 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
         # After the fixes, so that a fix's `height` or `building:levels` is never overruled; before the Town's, which covers other buildings.
         elements, payload["city_heights"] = cityheights.apply_heights(elements, city[0])
         payload["city_heights"]["set_aside"] = city[1]
+    if parcels is not None:
+        # After the fixes, so that a fix's `building:colour` or `building:material` is never overruled; before classify, which reads it.
+        elements, payload["assessor"] = assessor.apply_materials(elements, parcels[0], parcels[1])
+        payload["assessor"]["set_aside"] = parcels[2]
     scene = classify(elements)
     if city is not None:
         payload["city_steps"] = cityheights.step_buildings(scene, city[0])  # roofs that step, from the same parts (see tiers.py)
@@ -127,6 +139,8 @@ def cmd_fetch(args) -> None:
         brookline.fetch(bounds, _raw_path(args.area).parent, force=args.force)
     if "city_heights" in _extra_sources(_area(args.area)):
         cityheights.fetch(bounds, _raw_path(args.area).parent, force=args.force)
+    if "assessor" in _extra_sources(_area(args.area)):
+        assessor.fetch(bounds, _raw_path(args.area).parent, force=args.force)
     if "city3d" in _extra_sources(_area(args.area)):
         city3d.fetch(tuple(_area(args.area)["bbox"]), _city3d_dir(), args.area, force=args.force)  # the area's own box, not the tiles' rounded one
 
@@ -163,6 +177,12 @@ def cmd_build(args) -> None:
             f"  City of Boston 3D models: {models['drawn']:,} of {models['models']:,} buildings drawn from their model ({models['pitched']:,} with pitched roofs,"
             f" {models['stepped']:,} stepped), {models['absorbed']:,} more covered by them, {models['remainders']:,} with a wing the models leave drawn as a block; set aside: {models['no building under']:,} with no building of the map under them,"
             f" {models['height disagrees']:,} whose height disagrees, {models['no ground']:,} with no ground, {models['duplicate']:,} twins, {models['outline not covered']:,} with the outline not covered)"
+        )
+    if materials := payload.get("assessor"):
+        print(
+            f"  City of Boston property assessment: {materials['given']:,} of {materials['buildings']:,} buildings given a wall material from their parcel"
+            f" ({', '.join(f'{n:,} {m}' for m, n in materials['by_material'].items())}; by rule: {materials['by_rule']};"
+            f" set aside: {materials['off_parcels']:,} mostly off the parcels, {materials['no_parcel']:,} on none, {materials['set_aside']})"
         )
     if survey := payload.get("city_heights"):
         print(

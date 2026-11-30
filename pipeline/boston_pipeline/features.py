@@ -124,6 +124,10 @@ BARRIER_LIMITS = {"height": (0.05, 6.0), "width": (0.01, 3.0)}
 NOT_SWING_GATES = {"ticket_barrier", "turnstile", "kissing", "full-height_turnstile", "lift"}
 # A fence whose `fence_type` says it is wire is drawn as a plain post-and-rail fence even when
 # its `material` is metal: railings (barriers.py draws those for metal, iron and steel) are bars.
+# The Public Garden's historic street fence: heavy cast balusters with fleur-de-lis heads, a band at the foot and
+# posts on granite blocks. OpenStreetMap has no agreed tag for it, so this repository uses `fence:style=cast_iron_ornate`
+# on the fence way (set through a file in fixes/); it reaches barriers.py as the fence's `material`.
+ORNATE_FENCE_STYLE = "cast_iron_ornate"
 WIRE_FENCE_TYPES = {"chain_link", "wire_mesh", "wire", "mesh", "net", "netting"}
 # A stone edge round water. OpenStreetMap has no agreed tag for the masonry edge
 # of a pond, so this repository uses `edge=kerb` on the water area (set through
@@ -149,6 +153,10 @@ POI_TOURISM = {"museum", "attraction", "hotel", "artwork", "gallery", "viewpoint
 BRICK = ["#8a4b3c", "#93543f", "#7d4436", "#9a5b47", "#a3644c", "#86503f", "#74402f"]
 STONE = ["#b8b0a2", "#a9a296", "#c2b9a8", "#9d978c", "#cfc6b4"]
 CONCRETE = ["#a7a7a3", "#b5b4ae", "#96969a", "#bcbab2"]
+# Painted clapboard and wood shingle, and vinyl or other cladding (the assessment records give a finish for most houses, see assessor.py):
+# muted, never reddish, so that the facade shader draws them as plain walls and not as brick.
+WOOD = ["#c9bfa6", "#a8a493", "#b9b29a", "#8f9a8a", "#d2c9b0", "#9aa3a6", "#bdb7a8"]
+VINYL = ["#d8d3c4", "#c4c6c0", "#b8c0bd", "#cfc7b0", "#a9b0ae", "#dcd8cc"]
 GLASS = ["#6f8796", "#5f7888", "#7b93a1", "#8097a8", "#62737f"]
 ROOFS = ["#5a5a5c", "#6b6a68", "#4f5052", "#65625e"]
 
@@ -189,7 +197,7 @@ SLATE_BUILDINGS = {
 SHINGLE_BUILDINGS = {"house", "detached", "semidetached_house", "terrace", "residential", "apartments", "dormitory", "garage", "garages", "shed", "hut"}
 MATERIAL_PALETTES = {
     "brick": BRICK, "stone": STONE, "sandstone": STONE, "limestone": STONE, "granite": STONE,
-    "concrete": CONCRETE, "plaster": STONE, "glass": GLASS, "metal": CONCRETE, "steel": GLASS,
+    "concrete": CONCRETE, "plaster": STONE, "wood": WOOD, "vinyl": VINYL, "glass": GLASS, "metal": CONCRETE, "steel": GLASS,
 }
 NAMED_COLOURS = {
     "white": "#f2f0ea", "black": "#2b2b2d", "grey": "#8f8f8f", "gray": "#8f8f8f",
@@ -723,6 +731,8 @@ def _add_barrier(scene: Scene, ident: str, tags: dict, coords: np.ndarray) -> No
     material = ((tags.get("material") or tags.get("wall") or "").split(";")[0].strip().lower()) or None
     if kind == "fence" and (tags.get("fence_type") or "").strip().lower() in WIRE_FENCE_TYPES:
         material = "wire"
+    if kind == "fence" and (tags.get("fence:style") or "").strip().lower() == ORNATE_FENCE_STYLE:
+        material = ORNATE_FENCE_STYLE  # the Public Garden's cast-iron street fence; barriers.py draws it
     scene.barriers.append(
         Barrier(
             ident, LineString(coords), kind, _sized(tags, "height", height), _sized(tags, "width", width) if width else 0.0,

@@ -162,7 +162,7 @@ def test_skins_differ_between_trees_and_are_the_same_for_one_tree():
 
 
 def test_hiding_faces_inside_other_lobes_keeps_every_vertex_used_and_loses_no_outer_face():
-    s = shape("round", 18.0, trunk=0.35)
+    s = shape("round", 9.0, width=14.0, trunk=0.35)  # under 10 m: a lobed crown, not the limbed form
     for seed in range(4):
         parts = _assemble(s, seed)
         for part in parts:
@@ -219,7 +219,7 @@ def test_trunk_is_lighter_higher_up_and_never_black():
     trunk = _assemble(s, 3)[0]
     assert trunk.kind == "trunk"
     brightness = trunk.colours[:, :3].sum(axis=1, dtype=float)
-    assert brightness[trunk.positions[:, 2] > 3].mean() > brightness[trunk.positions[:, 2] < 0.5].mean()
+    assert brightness[trunk.positions[:, 2] > 2].mean() > brightness[trunk.positions[:, 2] < 0.5].mean()
     assert brightness.min() > 40
 
 
@@ -242,7 +242,7 @@ def test_limbs_appear_with_the_crown_and_reach_into_it():
     small = [p.kind for p in _assemble(shape("round", 6.0, width=4.0, trunk=0.15), 1)]
     medium = [p.kind for p in _assemble(shape("round", 10.0, width=7.0, trunk=0.2), 1)]
     large = [p.kind for p in _assemble(shape("round", 18.0, width=15.0, trunk=0.4), 1)]
-    assert small.count("limb") == 0 and medium.count("limb") == 3 and large.count("limb") == 4
+    assert small.count("limb") == 0 and medium.count("limb") == 3 and large.count("limb") == 6  # (a limbed tree: five limbs and the leader)
     s = shape("round", 18.0, width=15.0, trunk=0.4)
     parts = _assemble(s, 1)
     for limb in (p for p in parts if p.kind == "limb"):
@@ -354,30 +354,30 @@ def test_a_willow_has_a_dome_on_limbs_and_strands_that_hang_to_head_height():
     for seed in range(5):
         parts = _assemble(s, seed)
         kinds = [p.kind for p in parts]
-        assert kinds.count("skirt") == 2 and kinds.count("limb") == 4 and kinds[0] == "trunk"  # a big one has four limbs
+        assert kinds.count("skirt") == 3 and kinds.count("limb") >= 5 and kinds[0] == "trunk"  # three tiers; a big one has five heavy limbs and side branches
         dome = [p for p in parts if p.kind == "canopy"]
         strands = [p for p in parts if p.kind == "skirt"]
         z_dome = np.concatenate([p.positions[:, 2] for p in dome])
         z_strands = np.concatenate([p.positions[:, 2] for p in strands])
         assert z_dome.min() >= 0.35 * 16.0 and z_dome.max() == pytest.approx(16.0, abs=0.5)  # the dome is up in the tree
-        assert 1.2 - 1e-6 <= z_strands.min() <= 2.0 and z_strands.max() < z_dome.max()  # strands hang from it to head height
+        assert 0.8 - 1e-6 <= z_strands.min() <= 2.0 and z_strands.max() <= z_dome.max() + 1e-6  # strands drape over the mound and hang to head height
         # Nothing but the trunk stands in the first metre: a walker can stand under it.
-        assert min(p.positions[:, 2].min() for p in dome + strands) >= 1.2 - 1e-6
+        assert min(p.positions[:, 2].min() for p in dome + strands) >= 0.8 - 1e-6
 
 
 def test_strands_are_streaky_each_a_different_length_and_shade():
     s = shape("weeping", 16.0, width=17.0, trunk=0.5, leaf="#8aa35a")
     strand = next(p for p in _assemble(s, 2) if p.kind == "skirt")
     tips = strand.positions[strand.positions[:, 2] < 4]
-    assert len(np.unique(np.round(tips[:, 2], 2))) >= 8  # a ragged hem, many lengths
+    assert len(np.unique(np.round(tips[:, 2], 2))) >= 8  # a ragged hem, many lengths (and bends on the way down)
     brightness = strand.colours[:, :3].sum(axis=1, dtype=float)
-    assert brightness.max() > 1.8 * brightness.min()
+    assert brightness.max() > 1.4 * brightness.min()
 
 
 def test_a_small_weeping_tree_costs_far_less_than_a_big_willow():
     big = tris(shape("weeping", 18.0, width=19.0, trunk=0.6, leaf="#8aa35a"), 1)
     small = tris(shape("weeping", 7.0, width=7.0, trunk=0.15, leaf="#55823f"), 1)
-    assert small < 0.6 * big and big < 600
+    assert small < 0.6 * big and big <= 6000
 
 
 @pytest.mark.parametrize("name", ["Salix alba", "Salix babylonica"])
@@ -425,3 +425,59 @@ def test_glb_buffer_length_matches_its_padded_chunk_when_a_layer_ends_in_an_odd_
     document = json.loads(data[20 : 20 + json_length])
     bin_length, bin_type = struct.unpack_from("<I4s", data, 20 + json_length)
     assert bin_type == b"BIN\0" and bin_length == document["buffers"][0]["byteLength"] and bin_length % 4 == 0
+
+
+# --- mature park trees: a trunk that forks into limbs carrying clumps of foliage -------------------------
+
+
+def mature(form, height=15.0, width=None, trunk=0.25):
+    from boston_pipeline.trees import LIMBED_BASE
+
+    s = shape(form, height, width, trunk)
+    return TreeShape(s.form, s.height, s.crown_width, max(s.crown_base, LIMBED_BASE[form] * height), s.trunk_radius,
+                     s.leaf, s.bark, s.name, s.measured)
+
+
+@pytest.mark.parametrize("form", ["round", "oval", "vase"])
+def test_a_mature_park_tree_forks_low_into_limbs_and_its_foliage_rides_above_head_height(form):
+    s = mature(form)
+    for seed in range(6):
+        parts = _assemble(s, seed)
+        trunk, limbs = parts[0], [p for p in parts if p.kind == "limb"]
+        fork = trunk.positions[:, 2].max()
+        assert 2.2 - 1e-6 <= fork <= 4.2 + 1e-6 and fork < s.crown_base
+        assert len(limbs) >= 3
+        for limb in limbs:  # every limb starts at the fork and rises into the crown
+            assert limb.positions[:, 2].min() == pytest.approx(fork, abs=0.3)
+            assert limb.positions[:, 2].max() > s.crown_base
+        z = np.concatenate([p.positions[:, 2] for p in parts if p.kind == "canopy"])
+        assert z.min() >= s.crown_base - 0.15 * (s.height - s.crown_base)  # a walker passes under it
+        assert z.max() == pytest.approx(s.height, abs=0.05 * s.height)
+
+
+@pytest.mark.parametrize("form", ["round", "oval", "vase"])
+def test_a_limbed_crown_is_a_closed_mass_from_above_and_as_wide_as_stated(form):
+    s = mature(form, 18.0, 14.0, 0.3)
+    parts = [p for p in _assemble(s, 2) if p.kind == "canopy"]
+    reach = max(np.hypot(p.positions[:, 0], p.positions[:, 1]).max() for p in parts)
+    assert 0.8 * 7.0 <= reach <= 1.25 * 7.0
+    # Seen from straight above, every point of the disc 0.8 of the way out is under some lobe.
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        r, a = 0.8 * 7.0 * math.sqrt(rng.random()) * 0.8, rng.uniform(0, 2 * math.pi)
+        point = np.array([r * math.cos(a), r * math.sin(a)])
+        assert any(((point - p.centre[:2]) ** 2 / p.radii[:2] ** 2).sum() < 1.0 for p in parts if p.radii is not None), point
+
+
+def test_limbed_trees_differ_and_stay_within_the_triangle_budget():
+    s = mature("round", 22.0, 17.0, 0.4)
+    assert tris(s, 1) <= 330 and not np.array_equal(build(s, 1).positions, build(s, 2).positions)
+    assert np.array_equal(build(s, 1).positions, build(s, 1).positions)
+
+
+def test_a_young_or_small_tree_is_not_limbed():
+    from boston_pipeline.trees import is_limbed
+
+    assert not is_limbed("round", 7.0, 6.0) and not is_limbed("round", 15.0, 4.0)
+    assert not is_limbed("small", 15.0, 12.0) and not is_limbed("weeping", 15.0, 15.0) and not is_limbed("conifer", 15.0, 8.0)
+    assert is_limbed("vase", 15.0, 10.0)

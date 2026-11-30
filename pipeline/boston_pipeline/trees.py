@@ -123,7 +123,17 @@ CROWN_BASE = {
     "conifer": 0.12, "pine": 0.25, "spire": 0.05, "clipped": 0.03,
 }
 
+# Lowest foliage of a mature limbed tree (see `is_limbed`), as a share of height.
+LIMBED_BASE = {"round": 0.38, "oval": 0.36, "vase": 0.42}
+
+
+def is_limbed(form: str, height: float, crown: float) -> bool:
+    """True for a mature broadleaf park tree: it is drawn as a trunk forking into limbs that carry the foliage."""
+    return form in LIMBED_BASE and height >= 10.0 and crown >= 6.5
+
+
 # Trunk diameter (cm) to assume when no girth is mapped.
+
 DENOTATION_CM = {"park": 45, "garden": 45, "avenue": 45, "landmark": 45, "street": 25, "urban": 25}
 DEFAULT_CM = 35
 
@@ -245,6 +255,11 @@ def describe(tags: dict, seed: int = 0) -> TreeShape:
         base = min(1.75, 0.45 * height)  # curtains hang to head height whatever the tree's size
     elif form not in EVERGREEN_FORMS:
         base = max(base, min(2.2, 0.45 * height))
+        # A mature park tree is limbed up much higher than its street cousin: the trunk forks 2 to 4 m up
+        # and the foliage rides on the limbs' ends, so a walker looks under it (photographs of Boston Common
+        # and the Esplanade). The foliage still reaches the stated height and the stated crown width.
+        if is_limbed(form, height, crown):
+            base = max(base, LIMBED_BASE[form] * height)
 
     # Root flare makes the base wider than the diameter at breast height.
     radius = min(1.2, max(0.05, 0.6 * d / 100))
@@ -581,8 +596,68 @@ def _lobes(shape: TreeShape, seed: int, count: int, skin: _Part) -> list[_Part]:
     return parts
 
 
+def _limbed_parts(shape: TreeShape, seed: int) -> list[_Part]:
+    """A mature park tree: a thick trunk with a flared foot that forks 2 to 4 m up into three to five heavy limbs
+    which spread (round, oval) or sweep up and out (vase); a clump of foliage rides on the end of each limb, and
+    one more caps the top. The clumps overlap seen from a distance or from above, so the crown reads as closed,
+    but between them, under them, a walker sees limbs and sky."""
+    height, base, form = shape.height, shape.crown_base, shape.form
+    R, ch = shape.crown_width / 2, height - base
+    lean = _lean(seed, height)
+    shift = np.array([*lean, 0.0])
+    vase = form == "vase"
+    fork = float(np.clip((0.15 if vase else 0.19) * height * _vary(seed, 16, 0.12), 2.2, 4.2))
+    fork = min(fork, 0.6 * base)
+    # Trunk: flare, then a taper that is 0.69 of the foot's radius at breast height (as before), thick to the fork.
+    r0 = shape.trunk_radius
+    sides = 5 if r0 < 0.25 else 6 if r0 < 0.5 else 8
+    zs, rs = [0.0, 0.45, fork], [r0, 0.78 * r0, 0.60 * r0]
+    zs[1] = min(0.45, 0.4 * fork)
+    trunk_points = [(*(lean * (z / fork) ** 1.6), z) for z in zs]
+    p, n, f = _stem(trunk_points, rs, sides, _unit(seed, 14) * math.pi, upright=True)
+    parts = [_Part("trunk", p, n, f)]
+    count = 3 if R < 5 else 4 if R < 6.5 else 5
+    start = _unit(seed, 11) * 2 * math.pi
+    flat = _LOBE_FLAT[form]
+    limb_r = 0.72 * r0 if r0 < 0.4 else 0.55 * r0
+    top = np.array([*lean, fork])
+    for k in range(count):
+        angle = start + k * 2 * math.pi / count + (_unit(seed, 20 + k) - 0.5) * 0.7
+        reach = (0.42 if vase else 0.52) * R * _vary(seed, 50 + k, 0.18)
+        rx = (0.54 if vase else 0.60) * R * _vary(seed, 30 + k, 0.14)
+        rz = rx * flat * 1.0
+        # Every lobe stays inside the crown: its bottom is no lower than the crown's base.
+        z = base + ch * (0.50 if vase else 0.46) * (0.65 + 0.7 * _unit(seed, 60 + k))
+        z = float(np.clip(z, base + rz * 0.9, height - 1.6 * rz))
+        direction = np.array([math.cos(angle), math.sin(angle), 0.0])
+        centre = np.array([*lean, 0.0]) + reach * direction + np.array([0.0, 0.0, z])
+        parts.append(_canopy(centre, (rx, rx, rz), seed * 31 + k))
+        end = centre - np.array([0.0, 0.0, 0.30 * rz]) - 0.15 * reach * direction
+        along = 0.5 if vase else 0.62
+        middle = top + (end - top) * np.array([along, along, 0.58 if vase else 0.45]) + 0.0
+        spread = 1.0 if vase else 0.75
+        p, n, f = _stem([top, middle, end], [limb_r, 0.72 * limb_r, 0.28 * limb_r], 3)
+        parts.append(_Part("limb", p, n, f))
+    # The cap: reaches the tree's height.
+    rx = 0.62 * R * _vary(seed, 70, 0.12)
+    rz = rx * flat
+    cap_z = height - rz * 0.97
+    cap_z = max(cap_z, base + rz)
+    parts.append(_canopy((*lean, cap_z), (rx, rx, rz), seed * 31 + 9))
+    # The leader: the trunk's own line carries on up between the limbs to the cap.
+    if R >= 5:  # (a small tree goes without, to keep its triangles down)
+        p, n, f = _stem([top, (*lean, 0.5 * (fork + cap_z)), (*lean, cap_z - 0.4 * rz)], [0.8 * limb_r, 0.5 * limb_r, 0.2 * limb_r], 3)
+        parts.append(_Part("limb", p, n, f))
+    for part in parts[1:]:
+        if part.kind == "canopy":
+            part.positions = part.positions + np.array([0.0, 0.0, 0.0])
+    return parts
+
+
 def _broadleaf_parts(shape: TreeShape, seed: int, young: bool) -> list[_Part]:
     height, base = shape.height, shape.crown_base
+    if not young and is_limbed(shape.form, height, shape.crown_width):
+        return _limbed_parts(shape, seed)
     ch, crown = height - base, shape.crown_width
     lean = _lean(seed, height)
     if young:  # a thin trunk and one blob
@@ -613,103 +688,138 @@ def _broadleaf_parts(shape: TreeShape, seed: int, young: bool) -> list[_Part]:
 
 # --- weeping crowns ----------------------------------------------------------------------------------
 
-_HEM_LOW, _HEM_HIGH = 1.2, 3.0  # the ragged hem of a weeping curtain, metres above the ground
-_STRAND_GAP = 0.08  # metres between the outward and the inward copy of a strand (see _fringe)
+_HEM_LOW, _HEM_HIGH = 0.8, 2.8  # the ragged hem of a weeping curtain, metres above the ground
+_STRAND_GAP = 0.01  # metres between the outward and the inward copy of a strand (see _fringe)
+_STRAND_WIDTH = 0.34  # the widest a strand gets anywhere, metres (at its top, inside the mound)
 
 
-def _fringe(top_z: float, radius: float, count: int, hem_low: float, hem_high: float, seed: int, offset: float):
-    """A hanging curtain made of `count` pointed strands round a circle, each reaching its own length down.
+def _mound(rho):
+    """Height of the weeping mound's surface as a fraction of the tree's height, `rho` of the way out to its rim:
+    nearly flat on top, then falling away at the sides, as a willow's crown does."""
+    return 0.60 + 0.40 * np.sqrt(np.maximum(1 - np.power(rho, 2.2), 0.0))
 
-    Returns (positions, normals, faces, light), the strands facing out and then the same ones facing in
-    (a walker standing under the tree sees the inside); light is 1 at the top edge, 0 at the tips."""
-    rng = np.random.default_rng((seed * 7919 + int(radius * 100)) & 0xFFFFFFFF)
-    slot = 2 * math.pi / count
-    centre = (np.arange(count) + offset + rng.uniform(-0.25, 0.25, count)) * slot
-    half = 0.5 * slot * rng.uniform(1.0, 1.3, count)
-    top_a, top_b = centre - half, centre + half
-    hem = rng.uniform(hem_low, hem_high, count)
-    tip_r = radius * rng.uniform(0.90, 1.0, count)
-    top_z_each = top_z + rng.uniform(-0.04, 0.04, count) * top_z
-    left = np.column_stack([radius * np.cos(top_a), radius * np.sin(top_a), top_z_each])
-    right = np.column_stack([radius * np.cos(top_b), radius * np.sin(top_b), top_z_each])
-    tip = np.column_stack([tip_r * np.cos(centre), tip_r * np.sin(centre), hem])
-    positions = np.empty((3 * count, 3))
-    positions[0::3], positions[1::3], positions[2::3] = left, right, tip
-    radial = np.zeros((3 * count, 3))
-    radial[0::3] = np.column_stack([np.cos(top_a), np.sin(top_a), np.zeros(count)])
-    radial[1::3] = np.column_stack([np.cos(top_b), np.sin(top_b), np.zeros(count)])
-    radial[2::3] = np.column_stack([np.cos(centre), np.sin(centre), np.zeros(count)])
-    faces = np.arange(3 * count).reshape(count, 3)
-    # Face outward: swap two vertices wherever the winding comes out facing the axis.
-    a, b, c = (positions[faces[:, i]] for i in range(3))
-    outward = (a + b + c) * np.array([1.0, 1.0, 0.0])
-    facing = np.einsum("ij,ij->i", np.cross(b - a, c - a), outward) < 0
-    faces[facing] = faces[facing][:, ::-1]
-    light = np.zeros(3 * count)
-    light[0::3] = light[1::3] = 1.0
-    stripe = rng.uniform(-0.18, 0.18, count)  # strands are lighter or darker than their neighbours
-    light = np.clip(light * 0.7 + 0.12 + np.repeat(stripe, 3), 0, 1)
-    light[2::3] *= 0.4
-    n = len(positions)
-    inward = faces[:, ::-1] + n
-    nearer = positions - _STRAND_GAP * radial
-    return (np.concatenate([positions, nearer]), np.concatenate([radial, -radial]),
-            np.concatenate([faces, inward]), np.concatenate([light, light]))
+
+def _fringe(height: float, R: float, count: int, seed: int, rho_lo: float, rho_hi: float,
+            hem_low: float, hem_high: float, shade: float, salt: int = 0):
+    """`count` fine strands that drape over the mound of a weeping crown: each starts on the mound's surface, runs
+    out and down along it to `rho_lo`..`rho_hi` of the way to the rim, then hangs straight down to its own hem.
+
+    A strand is a narrow ribbon, tapering to a point, 3 to 5 segments, turned a little off the radial so that no
+    strand is edge-on to everyone. `shade` is how light the tier is (inner tiers are darker).
+
+    Returns (positions, normals, faces, light, rows): the strands facing out and then the same ones facing in
+    (a walker standing under the tree sees the inside); light is 1 at the top, 0 at the tips; rows is how many
+    rows of two vertices each strand has (the same for both halves)."""
+    rng = np.random.default_rng((seed * 7919 + salt * 104729 + count) & 0xFFFFFFFF)
+    p1, p2 = _unit(seed, 90) * 2 * math.pi, _unit(seed, 91) * 2 * math.pi  # the mound is a little lopsided
+    scale = min(1.0, max(0.6, R / 6))
+    pos, nor, lit, rows_each, faces = [], [], [], [], []
+    offset = 0
+    first = rng.uniform(0, 2 * math.pi)
+    for i in range(count):
+        theta = first + i * 2.399963 + rng.uniform(-0.3, 0.3)
+        edge = R * (1 + 0.07 * math.sin(2 * theta + p1) + 0.04 * math.sin(3 * theta + p2))
+        rho_end = rng.uniform(rho_lo, rho_hi)
+        rho_start = max(rho_end - rng.uniform(0.12, 0.45), 0.0)
+        hem = rng.uniform(hem_low, hem_high)
+        z_end = _mound(rho_end) * height
+        hem = min(hem, z_end - 0.6)
+        arc = (rho_end - rho_start) * edge
+        arc_pts = 3 if arc > 2.5 else 2
+        hang = z_end - hem
+        hang_pts = max(1, min(3, math.ceil(hang / 3.4)))
+        points = []
+        for k in range(arc_pts):  # along the mound's surface, a hand's breadth outside it
+            rho = rho_start + (rho_end - rho_start) * k / (arc_pts - 1)
+            r = rho * edge * rng.uniform(0.985, 1.015) + 0.15
+            points.append((r, _mound(rho) * height + 0.2))
+        bow = rng.uniform(-0.03, 0.05) * R
+        for k in range(1, hang_pts + 1):
+            f = k / hang_pts
+            points.append((rho_end * edge + 0.15 + bow * math.sin(math.pi * f), z_end + 0.2 - f * (z_end + 0.2 - hem)))
+        r, z = np.array(points).T
+        n = len(points)
+        yaw = rng.uniform(-0.6, 0.6)
+        sway = rng.normal(0, 1) * 0.05 * R
+        cx, sx = math.cos(theta), math.sin(theta)
+        drift = sway * (z_end - z) / max(z_end - hem, 1.0) * 0.5  # sideways, towards the tip
+        centre = np.column_stack([r * cx - drift * sx, r * sx + drift * cx, z])
+        u = np.array([-math.sin(theta + yaw), math.cos(theta + yaw), 0.0])
+        tangent = np.gradient(centre, axis=0)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1), 1e-9)[:, None]
+        normal = np.cross(tangent, u)
+        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
+        normal[normal @ np.array([cx, sx, 0.0]) < 0] *= -1
+        along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(centre, axis=0), axis=1))])
+        along /= along[-1]
+        w0 = rng.uniform(0.7, 1.0) * _STRAND_WIDTH * scale
+        w = w0 * (1 - 0.7 * along**1.8)
+        w[-1] = 0.0
+        verts = np.empty((2 * n, 3))
+        verts[0::2], verts[1::2] = centre - 0.5 * w[:, None] * u, centre + 0.5 * w[:, None] * u
+        pos.append(verts)
+        nor.append(np.repeat(normal, 2, axis=0))
+        stripe = rng.uniform(-0.15, 0.15)
+        lit.append(np.repeat(np.clip((shade + stripe + 0.25 * (rho_end - 0.5)) * (1 - 0.5 * along), 0, 1), 2))
+        for j in range(n - 1):
+            a, b, c, d = offset + 2 * j, offset + 2 * j + 1, offset + 2 * j + 2, offset + 2 * j + 3
+            faces += [[a, b, d]] if j == n - 2 else [[a, b, d], [a, d, c]]
+        rows_each.append(n)
+        offset += 2 * n
+    pos, nor, lit = np.concatenate(pos), np.concatenate(nor), np.concatenate(lit)
+    faces = np.array(faces)
+    # Wind every face the way its normals say.
+    a, b, c = (pos[faces[:, i]] for i in range(3))
+    flip = np.einsum("ij,ij->i", np.cross(b - a, c - a), nor[faces[:, 0]]) < 0
+    faces[flip] = faces[flip][:, ::-1]
+    n = len(pos)
+    return (np.concatenate([pos, pos - _STRAND_GAP * nor]), np.concatenate([nor, -nor]),
+            np.concatenate([faces, faces[:, ::-1] + n]), np.concatenate([lit, lit]), np.array(rows_each))
 
 
 def _weeping_parts(shape: TreeShape, seed: int, young: bool) -> list[_Part]:
-    """A mature weeping tree: a thick trunk forking into limbs, a broad lumpy dome, and long strands hanging from it
-    to head height in two staggered rings, so a walker can stand under it."""
+    """A mature weeping tree: a short thick trunk forking low into heavy limbs that spread up and out, a dark core
+    of foliage, and many fine strands draped over the mound and hanging from it in three tiers (inner darker,
+    outer lighter), so a walker can stand under it."""
     height, R = shape.height, shape.crown_width / 2
     lean = _lean(seed, height)
     if young:
         return [_trunk(shape, 0.3 * height, seed, lean), _canopy((*lean, 0.6 * height), (R, R, 0.4 * height), seed * 31)]
     start = _unit(seed, 11) * 2 * math.pi
-    fork = 0.40 * height
+    fork = min(0.17 * height, 3.0) if R >= 4 else 0.30 * height
     parts = [_trunk(shape, fork, seed, lean)]
     shift = np.array([*lean, 0.0])
-    # The dome: a broad lumpy skin, a ring of lobes on its crown and a ring of "shoulders" that the strands hang from.
-    # A small weeping tree (a weeping cherry) gets fewer of each.
-    parts.append(_skin(shape, seed, fine=R > 5, scale=0.84, bottom=0.52 * height))
-    lobes = []
-    upper = 3 + (R > 4) + (R > 7)
-    for k in range(upper):
-        angle = start + k * 2 * math.pi / upper + (_unit(seed, 20 + k) - 0.5) * 0.5
-        rk = 0.46 * R * _vary(seed, 25 + k, 0.12)
-        rzk = 0.17 * height * _vary(seed, 35 + k, 0.10)
-        o = 0.52 * R * _vary(seed, 45 + k, 0.1)
-        lobes.append(((o * math.cos(angle), o * math.sin(angle), height - rzk * (1.05 + 0.5 * _unit(seed, 55 + k))), (rk, rk, rzk)))
-    lower = 3 + (R > 4) + (R > 7)
-    for k in range(lower):
-        angle = start + (k + 0.5) * 2 * math.pi / lower + (_unit(seed, 60 + k) - 0.5) * 0.4
-        rk = 0.36 * R * _vary(seed, 65 + k, 0.12)
-        rzk = 0.14 * height
-        o = 0.74 * R * _vary(seed, 75 + k, 0.06)
-        lobes.append(((o * math.cos(angle), o * math.sin(angle), 0.62 * height), (rk, rk, rzk)))
-    for k, (centre, radii) in enumerate(lobes):
-        part = _canopy(centre, radii, seed * 31 + k)
-        part.bulge = np.full(len(part.positions), 0.06 + 0.08 * _unit(seed, 40 + k))
-        parts.append(part)
-    for part in parts[1:]:
-        if part.kind == "canopy":
-            part.positions = part.positions + shift
-            part.centre = part.centre + shift
-    # Four limbs from the fork out and up into the dome, curving.
-    r0 = max(0.05, 0.5 * shape.trunk_radius)
-    limbs = 3 if R < 4 else 4
+    core = _skin(shape, seed, fine=R > 5, scale=0.66, bottom=0.55 * height)  # the dark mass behind the strands
+    core.positions = core.positions + shift
+    core.centre = core.centre + shift
+    parts.append(core)
+    # Heavy limbs from the low fork, arching out and up into the crown, each with a side branch.
+    r0 = max(0.06, 0.62 * shape.trunk_radius)
+    limbs = 3 if R < 4 else 4 if R < 7 else 5
+    start_point = np.array([*lean, fork])
     for k in range(limbs):
         angle = start + 0.7 + k * 2 * math.pi / limbs + (_unit(seed, 85 + k) - 0.5) * 0.5
         d = np.array([math.cos(angle), math.sin(angle), 0.0])
-        z_end = 0.70 * height
-        start_point = np.array([*lean, fork])
-        end = start_point + 0.52 * R * d + np.array([0.0, 0.0, z_end - fork])
-        middle = start_point + 0.20 * R * d + np.array([0.0, 0.0, 0.55 * (z_end - fork)])  # up first, then outward
-        p, n, f = _stem([start_point, middle, end], [r0, 0.7 * r0, 0.4 * r0], 4)
+        z_end = (0.74 + 0.08 * _unit(seed, 95 + k)) * height
+        end = start_point + 0.50 * R * d + np.array([0.0, 0.0, z_end - fork])
+        middle = start_point + 0.22 * R * d + np.array([0.0, 0.0, 0.45 * (z_end - fork)])
+        p, n, f = _stem([start_point, middle, end], [r0, 0.65 * r0, 0.3 * r0], 5 if R >= 7 else 4)
         parts.append(_Part("limb", p, n, f))
-    # The strands: an outer ring on the rim and an inner ring staggered between, ragged at the hem.
-    outer, inner = int(min(max(round(8 + 3.2 * R), 12), 44)), int(min(max(round(6 + 2.6 * R), 10), 36))
-    for radius, count, top, low, high, offset in ((0.90 * R, outer, 0.64, _HEM_LOW, 2.6, 0.0), (0.72 * R, inner, 0.68, 1.6, _HEM_HIGH, 0.5)):
-        p, n, f, light = _fringe(top * height, radius, count, low, high, seed, offset)
+        if R >= 5:
+            side = angle + (0.5 if k % 2 else -0.5)
+            ds = np.array([math.cos(side), math.sin(side), 0.0])
+            tip = middle + 0.42 * R * ds + np.array([0.0, 0.0, 0.18 * (z_end - fork)])
+            p, n, f = _stem([middle, tip], [0.6 * r0, 0.2 * r0], 4)
+            parts.append(_Part("limb", p, n, f))
+    # The strands, in three tiers: an inner one hangs well inside and high up, the outer one at the rim.
+    total = int(min(max(round(35 * R), 40), 325))
+    outer, middle_n = round(0.42 * total), round(0.30 * total)
+    for count, lo, hi, low, high, shade, salt in (
+        (total - outer - middle_n, 0.12, 0.50, 1.6, 3.6, 0.42, 1),
+        (middle_n, 0.45, 0.78, 1.2, 3.2, 0.60, 2),
+        (outer, 0.72, 0.97, _HEM_LOW, _HEM_HIGH, 0.78, 3),
+    ):
+        p, n, f, light, _ = _fringe(height, R, count, seed, lo, hi, low, high, shade, salt)
         parts.append(_Part("skirt", p + shift, n, f, light=light))
     return parts
 
@@ -830,6 +940,8 @@ def _finish(shape: TreeShape, parts: list[_Part], seed: int) -> list[_Part]:
     tint = np.array([_vary(seed, 100, 0.06), _vary(seed, 101, 0.05), _vary(seed, 102, 0.07)])
     shadow, sunlit = _palette(shape)
     bark = np.array(srgb_to_linear(shape.bark))
+    if shape.trunk_radius >= 0.08 and is_limbed(shape.form, height, shape.crown_width):
+        bark = bark * 0.8  # the dark wood of an old park tree
     low = _HEM_LOW if weeping else base
     span = max(height - low, 1e-6)
     for part in parts:

@@ -1,0 +1,269 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824215994, metres 3 to 55 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0707291,
+      42.3523084
+     ],
+     [
+      -71.0709471,
+      42.3527477
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824216000, metres 3 to 88 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0719642,
+      42.3548087
+     ],
+     [
+      -71.072212,
+      42.3553232
+     ],
+     [
+      -71.0722306,
+      42.3553618
+     ],
+     [
+      -71.0722304,
+      42.3553744
+     ],
+     [
+      -71.0722206,
+      42.355388
+     ],
+     [
+      -71.0722031,
+      42.3553985
+     ],
+     [
+      -71.0721843,
+      42.3554055
+     ],
+     [
+      -71.072144,
+      42.3554145
+     ],
+     [
+      -71.0720573,
+      42.3554339
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w823996347, metres 3 to 90 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0719325,
+      42.355462
+     ],
+     [
+      -71.0714055,
+      42.3555766
+     ],
+     [
+      -71.0709193,
+      42.3556826
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824216002, metres 3 to 105 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0708105,
+      42.3557062
+     ],
+     [
+      -71.0696223,
+      42.3559642
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824207746, metres 11 to 44 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0694586,
+      42.355873
+     ],
+     [
+      -71.069298,
+      42.3555964
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824207746, metres 78 to 104 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0691445,
+      42.3553117
+     ],
+     [
+      -71.0690842,
+      42.3551992
+     ],
+     [
+      -71.0690301,
+      42.3550971
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w823996346, metres 3 to 16 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0682212,
+      42.352647
+     ],
+     [
+      -71.0683734,
+      42.3526161
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w823996346, metres 21 to 82 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0684319,
+      42.3526042
+     ],
+     [
+      -71.0691461,
+      42.3524593
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824215989, metres 3 to 32 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0678208,
+      42.3527304
+     ],
+     [
+      -71.0678349,
+      42.3527267
+     ],
+     [
+      -71.0679013,
+      42.3527116
+     ],
+     [
+      -71.0681583,
+      42.3526597
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "hedge",
+    "height": "1.8",
+    "width": "2",
+    "why": "Hedge of shrubs just inside the street fence (fence way w824215991, metres 3 to 92 from its start): a brown planted strip about 2 m wide with bare shrubs between the fence and the lawn or path, drawn along its middle. Measured on the MassGIS leaf-off aerial photographs of spring 2023 and 2025 (2025 and 2023 agree); the owner's photographs of 28 November 2026 show it is a hedge of shrubs standing a little above the 1.5 m fence. Imagery credit: MassGIS."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0693382,
+      42.3524205
+     ],
+     [
+      -71.0703799,
+      42.3522084
+     ]
+    ]
+   }
+  }
+ ]
+}

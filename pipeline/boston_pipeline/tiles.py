@@ -44,6 +44,7 @@ ATTRIBUTION = "© OpenStreetMap contributors (ODbL 1.0)"
 BROOKLINE_ATTRIBUTION = "Town of Brookline tree inventory and building footprints"
 CITY_ATTRIBUTION = "City of Boston Planning Department building heights"
 CITY3D_ATTRIBUTION = "City of Boston Planning Department 3D building models (CyberCity 3D and the Planning Department)"
+ASSESSOR_ATTRIBUTION = "City of Boston Assessing Department wall materials"
 
 
 def attribution(area: dict | None = None) -> str:
@@ -51,7 +52,7 @@ def attribution(area: dict | None = None) -> str:
     sources = (area or {}).get("extra_sources", [])
     return "; ".join(
         [ATTRIBUTION, *([BROOKLINE_ATTRIBUTION] if "brookline" in sources else []), *([CITY_ATTRIBUTION] if "city_heights" in sources else []),
-         *([CITY3D_ATTRIBUTION] if "city3d" in sources else [])]
+         *([CITY3D_ATTRIBUTION] if "city3d" in sources else []), *([ASSESSOR_ATTRIBUTION] if "assessor" in sources else [])]
     )
 
 ROAD_Z = -0.12  # carriageways sit a curb's height below the pavement
@@ -90,13 +91,17 @@ MATERIALS = {
 # and a half times as bright as lawn, and concrete nearer twice. Weathered
 # asphalt is a mid grey, not black. In the viewer, though, an asphalt path drawn
 # at the aerial's ratio comes out a washed-out lavender next to the lawn, which
-# in photographs taken from the ground it is not (there asphalt is about as light
-# as the lawn beside it, and warmer); the colour here is the compromise.
+# in photographs taken from the ground it is not. Two checks against ground
+# photographs (November 2026) both called park paths "pale" and "cool blue-grey".
+# Measured in one of them the path is still lighter than the lawn, as from the
+# air, but it is neutral grey; in the model's shade it was blue, because shade is
+# lit by the sky alone. So asphalt paths are darker than the aerial's ratio and
+# warm, which comes out neutral in shade and a warm grey in the sun.
 COVERS = {
     "paths": {
         "wood": "#8b7f6b", "brick": "#a8705a", "sett": "#94908a", "metal": "#7f8386",
         "paving_stones": "#b3ada3", "concrete": "#bdb9b0", "gravel": "#b3a688", "sand": "#cdbb93",
-        "dirt": "#9c8566", "asphalt": "#928e84", "paved": "#b9b4a8",
+        "dirt": "#9c8566", "asphalt": "#857d70", "paved": "#b9b4a8",
     },
     "green": {
         "grass": "#6d8c4c", "lawn": "#6d8c4c", "pitch": "#74964e", "turf": "#4f8a4a", "court": "#3f6f5c",

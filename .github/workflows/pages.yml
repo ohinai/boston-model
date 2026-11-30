@@ -34,7 +34,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: data/raw
-          key: osm-${{ hashFiles('areas.toml', 'pipeline/boston_pipeline/osm.py', 'pipeline/boston_pipeline/inventory.py') }}
+          key: osm-${{ hashFiles('areas.toml', 'pipeline/boston_pipeline/osm.py', 'pipeline/boston_pipeline/inventory.py', 'pipeline/boston_pipeline/assessor.py') }}
       # The City of Boston's 3D model tiles (about 208 MB) are downloaded once; the models read from them are written again
       # whenever the reader (city3d.py) or the area changes.
       - uses: actions/cache@v4

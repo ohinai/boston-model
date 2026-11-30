@@ -264,3 +264,53 @@ def test_search_centres_cover_the_box():
     assert len(centres) >= 6
     points = [tuple(float(v) for v in world.to_local(lon, lat)) for lat, lon in centres]
     assert all(-1 <= x <= 401 and -1 <= y <= 301 for x, y in points)
+
+
+def test_retry_pause_waits_out_a_rate_limit():
+    import email.message
+    import urllib.error
+
+    def refused(retry_after=None):
+        headers = email.message.Message()
+        if retry_after is not None:
+            headers["Retry-After"] = retry_after
+        return urllib.error.HTTPError("https://example.org", 429, "Too Many Requests", headers, None)
+
+    assert ground.retry_pause(OSError("timed out"), 1) == ground.RETRY_PAUSE
+    assert ground.retry_pause(urllib.error.HTTPError("https://example.org", 502, "Bad Gateway", None, None), 1) == ground.RETRY_PAUSE
+    # No header: a long wait, doubled for the next try. With a header: what it asks, within the cap.
+    assert ground.retry_pause(refused(), 1) == ground.RATE_LIMIT_PAUSE
+    assert ground.retry_pause(refused(), 2) == 2 * ground.RATE_LIMIT_PAUSE
+    assert ground.retry_pause(refused("45"), 1) == 45
+    assert ground.retry_pause(refused("86400"), 1) == ground.RATE_LIMIT_CAP
+    assert ground.retry_pause(refused("soon"), 1) == ground.RATE_LIMIT_PAUSE
+
+
+def test_an_interrupted_search_carries_on_where_it_stopped(tmp_path, monkeypatch):
+    area = box(0, 0, 400, 300)
+    centres = ground.search_centres(area)
+    asked = []
+
+    def fake_query(lat, lon, pages, fail_at=None):
+        if fail_at is not None and len(asked) == fail_at:
+            raise RuntimeError("the Commons query failed 3 times")
+        asked.append((lat, lon))
+        pages[str(len(asked))] = {"pageid": len(asked)}
+        return 1
+
+    monkeypatch.setattr(ground, "POLITE_PAUSE", 0)
+    monkeypatch.setattr(ground, "query_centre", lambda lat, lon, pages: fake_query(lat, lon, pages, fail_at=3))
+    with pytest.raises(RuntimeError):
+        ground.find_pages(area, "Test Park", tmp_path)
+    assert len(asked) == 3 and (tmp_path / "query_test_park.partial.json").exists()
+    assert not (tmp_path / "query_test_park.json").exists()
+
+    # The second run asks only for the points the first did not reach, and keeps what the first found.
+    monkeypatch.setattr(ground, "query_centre", fake_query)
+    pages = ground.find_pages(area, "Test Park", tmp_path)
+    assert len(asked) == len(centres) and [tuple(c) for c in asked] == [tuple(c) for c in centres]
+    assert len(pages) == len(centres)
+    assert (tmp_path / "query_test_park.json").exists() and not (tmp_path / "query_test_park.partial.json").exists()
+    # And a third run reads the finished cache without asking at all.
+    ground.find_pages(area, "Test Park", tmp_path)
+    assert len(asked) == len(centres)

@@ -167,3 +167,91 @@ def test_a_path_through_a_railing_leaves_a_gap_with_no_bars(tmp_path):
     assert not ((east > 68.5 + 0.1) & (east < 71.5 - 0.1)).any()
     assert (east < 68.5).sum() > 100 and (east > 71.5).sum() > 100, "bars on both sides"
     assert [o["kind"] for o in semantics["objects"] if o["id"] == "w1"] == ["fence"]
+
+
+# --- The Public Garden's cast-iron street fence ------------------------------------
+from boston_pipeline.barriers import (  # noqa: E402
+    ORNATE_BLOCK_HIGH, ORNATE_MATERIAL, ORNATE_SPACING, ORNATE_STONE, ORNATE_TALL, ORNATE_SHORT, ORNATE_TIP_BELOW_POST,
+)
+
+ORNATE_LINE = np.array([(0.0, 0.0), (23.0, 0.0)])  # ten panels of 2.3 m
+
+
+def _triangles(mesh):
+    return len(mesh.indices) // 3
+
+
+def _colours(mesh):
+    return mesh.colours if getattr(mesh, "colours", None) is not None else mesh.colors
+
+
+def test_the_ornate_style_is_read_from_the_project_tag_only():
+    base = {"barrier": "fence", "fence_type": "iron", "material": "iron", "height": "1.5", "colour": "black"}
+    for tags, material in [
+        ({**base, "fence:style": "cast_iron_ornate"}, "cast_iron_ornate"),
+        ({**base, "fence:style": "Cast_Iron_Ornate"}, "cast_iron_ornate"),
+        ({**base, "fence:style": "plain"}, "iron"),
+        (base, "iron"),
+    ]:
+        (barrier,) = classify([_way(1, tags, [(0, 0), (10, 0)])]).barriers
+        assert barrier.material == material
+    # A wall or a gate with the tag is not a fence.
+    (wall,) = classify([_way(2, {"barrier": "wall", "material": "stone", "fence:style": "cast_iron_ornate"}, [(0, 0), (10, 0)])]).barriers
+    assert wall.material == "stone"
+
+
+def test_an_untagged_iron_fence_is_unchanged_triangle_for_triangle():
+    # Golden numbers from the railings before the ornate style existed (10 m, 1.5 m high, iron).
+    mesh = _make("fence", np.array([(0.0, 0.0), (10.0, 0.0)]), 1.5, 0.06, material="iron")
+    assert _triangles(mesh) == 180
+    assert float(mesh.positions.sum()) == pytest.approx(2791.8599, abs=1e-3)
+    assert ORNATE_MATERIAL != "iron"
+
+
+def test_ornate_fence_reaches_the_height_and_stays_in_budget():
+    mesh = _make("fence", ORNATE_LINE, 1.5, 0.06, material=ORNATE_MATERIAL)
+    up = _enu(mesh)[:, 2]
+    assert up.min() >= -1e-6 and up.max() == pytest.approx(1.5, abs=1e-4)
+    assert _triangles(mesh) / 23.0 <= 90, "triangle budget per metre of fence"
+    assert _triangles(mesh) > 4 * _triangles(_make("fence", ORNATE_LINE, 1.5, 0.06, material="iron")), "much denser than railings"
+    assert np.isfinite(mesh.positions).all() and (mesh.features == 3).all()
+    tri = mesh.positions[mesh.indices.reshape(-1, 3)]
+    face = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    assert (np.linalg.norm(face, axis=1) > 1e-10).all()
+    assert (np.einsum("ij,ij->i", face, mesh.normals[mesh.indices.reshape(-1, 3)[:, 0]]) > 0).all(), "wound the wrong way"
+
+
+def test_ornate_balusters_are_close_and_their_heads_alternate():
+    mesh = _make("fence", ORNATE_LINE, 1.5, 0.06, material=ORNATE_MATERIAL)
+    enu = _enu(mesh)
+    tall_tip = 1.5 - ORNATE_TIP_BELOW_POST
+    tall = np.unique(np.round(enu[np.abs(enu[:, 2] - tall_tip) < 1e-4][:, 0], 3))
+    short_tip = tall_tip - ORNATE_TALL[0] + ORNATE_SHORT[0]
+    short = np.unique(np.round(enu[np.abs(enu[:, 2] - short_tip) < 1e-4][:, 0], 3))
+    assert len(tall) >= 70 and len(short) >= 70  # 16 balusters to a 2.3 m panel, half of each head
+    heads = np.sort(np.concatenate([tall, short]))
+    gaps = np.diff(heads)
+    gaps = gaps[gaps > 0.02]  # skip the post's own tips
+    assert np.median(gaps) == pytest.approx(ORNATE_SPACING, abs=0.01)
+    # Within a panel the heads really alternate: no two tall ones side by side.
+    panel = heads[(heads > 0.1) & (heads < 2.29)]
+    kinds = np.isin(panel, tall)
+    assert kinds.any() and (~kinds).any()
+    assert not (kinds[1:] & kinds[:-1]).any() and not (~kinds[1:] & ~kinds[:-1]).any()
+    # The spacing is a whole number of balusters to a panel.
+    assert len(panel) == 16
+
+
+def test_ornate_posts_stand_on_light_granite_blocks():
+    mesh = _make("fence", ORNATE_LINE, 1.5, 0.06, material=ORNATE_MATERIAL)
+    enu = _enu(mesh)
+    stone = colour_bytes(ORNATE_STONE)
+    colours = np.asarray(_colours(mesh))
+    light = np.all(colours[:, :3] == np.asarray(stone)[:3], axis=1) if colours.dtype == stone.dtype else None
+    block = enu[light] if light is not None else enu[(enu[:, 2] <= ORNATE_BLOCK_HIGH + 1e-6)]
+    assert block[:, 2].max() == pytest.approx(ORNATE_BLOCK_HIGH, abs=1e-4)
+    centres = np.unique(np.round(block[:, 0] / 2.3) * 2.3)
+    assert len(centres) == 11  # a post at each end and between the ten panels
+    # The posts rise from the block to the full height.
+    top = enu[np.abs(enu[:, 2] - 1.5) < 1e-4]
+    assert len(np.unique(np.round(top[:, 0], 2))) == 11

@@ -15,6 +15,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
 import { facade } from './facade';
+import { water } from './water';
 import type { WorldFrame } from './geo';
 import { Lod } from './lod';
 import { Trunks } from './trunks';
@@ -464,7 +465,7 @@ export class City {
         flatShading: SMOOTH.has(layer) ? false : source.flatShading, // trees and statues are smooth-shaded, everything else flat
       });
       if (layer === 'building_walls') facade(created);
-      if (layer === 'water') created.metalness = 0.55;
+      if (layer === 'water') water(created);
       // Tree meshes ship smooth indexed normals; facet them.
       material = created;
       this.materials.set(layer, material);
