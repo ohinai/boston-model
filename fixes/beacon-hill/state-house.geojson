@@ -1,0 +1,672 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "building:part": "yes",
+    "building:colour": "white",
+    "building:material": "stone",
+    "min_height": "27.5",
+    "height": "28.9",
+    "roof:colour": "teal",
+    "roof:material": "copper",
+    "why": "The foot of the State House dome: a round platform on the attic's roof, from which the drum rises. In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) it is a level ring 28.5 to 29.0 m up (888 returns) between 7.1 and 8.0 m from the dome's axis, drawn here as a disc of 8.2 m so that it also covers the base of the dome in the City of Boston's 3D model, which this part and the dome replace above 27.5 m. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.063682,
+       42.358236
+      ],
+      [
+       -71.0636626,
+       42.3582345
+      ],
+      [
+       -71.0636439,
+       42.3582302
+      ],
+      [
+       -71.0636268,
+       42.3582234
+      ],
+      [
+       -71.0636118,
+       42.3582141
+      ],
+      [
+       -71.0635995,
+       42.3582029
+      ],
+      [
+       -71.0635904,
+       42.3581901
+      ],
+      [
+       -71.0635848,
+       42.3581762
+      ],
+      [
+       -71.063583,
+       42.3581618
+      ],
+      [
+       -71.063585,
+       42.3581474
+      ],
+      [
+       -71.0635907,
+       42.3581336
+      ],
+      [
+       -71.0636,
+       42.3581209
+      ],
+      [
+       -71.0636125,
+       42.3581097
+      ],
+      [
+       -71.0636276,
+       42.3581006
+      ],
+      [
+       -71.0636449,
+       42.3580938
+      ],
+      [
+       -71.0636636,
+       42.3580897
+      ],
+      [
+       -71.063683,
+       42.3580884
+      ],
+      [
+       -71.0637024,
+       42.3580899
+      ],
+      [
+       -71.0637211,
+       42.3580941
+      ],
+      [
+       -71.0637382,
+       42.358101
+      ],
+      [
+       -71.0637532,
+       42.3581103
+      ],
+      [
+       -71.0637655,
+       42.3581215
+      ],
+      [
+       -71.0637747,
+       42.3581343
+      ],
+      [
+       -71.0637802,
+       42.3581482
+      ],
+      [
+       -71.063782,
+       42.3581626
+      ],
+      [
+       -71.06378,
+       42.358177
+      ],
+      [
+       -71.0637743,
+       42.3581908
+      ],
+      [
+       -71.063765,
+       42.3582035
+      ],
+      [
+       -71.0637525,
+       42.3582147
+      ],
+      [
+       -71.0637374,
+       42.3582238
+      ],
+      [
+       -71.0637201,
+       42.3582305
+      ],
+      [
+       -71.0637014,
+       42.3582347
+      ],
+      [
+       -71.063682,
+       42.358236
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "replaces": "w240316620",
+    "building:part": "yes",
+    "building:colour": "white",
+    "building:material": "stone",
+    "min_height": "27.5",
+    "height": "37.9",
+    "roof:shape": "dome",
+    "roof:height": "7.2",
+    "roof:colour": "#DAA520",
+    "roof:material": "gold",
+    "why": "The State House dome, replacing OpenStreetMap's part (w240316620: a circle of 7.55 m, 32 m to the top with a dome of 7 m, whose colours and materials are kept). In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) the dome is a sphere 7.2 m in radius about a centre 30.7 m up: its returns lie 7.0 m from the axis at 32.5 m, 6.25 m at 34.25 m, 5.5 m at 35.25 m, 4.6 m at 36.25 m and 3.2 m at 37.25 m, and the drum under it stands 7.1 m from the axis. The axis is the centre of circles fitted to the outer returns of six half-metre bands between 34 and 37 m, which agree to 3 cm. So: a drum of 7.2 m from the platform at its foot (it starts at 27.5 m, inside the platform) to the springing at 30.7 m, and a hemisphere to 37.9 m, where the lantern stands. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0636821,
+       42.358227
+      ],
+      [
+       -71.063665,
+       42.3582257
+      ],
+      [
+       -71.0636486,
+       42.3582219
+      ],
+      [
+       -71.0636336,
+       42.3582159
+      ],
+      [
+       -71.0636204,
+       42.3582078
+      ],
+      [
+       -71.0636096,
+       42.3581979
+      ],
+      [
+       -71.0636016,
+       42.3581867
+      ],
+      [
+       -71.0635967,
+       42.3581745
+      ],
+      [
+       -71.0635951,
+       42.3581619
+      ],
+      [
+       -71.0635969,
+       42.3581492
+      ],
+      [
+       -71.0636019,
+       42.3581371
+      ],
+      [
+       -71.0636101,
+       42.3581259
+      ],
+      [
+       -71.063621,
+       42.3581161
+      ],
+      [
+       -71.0636343,
+       42.3581081
+      ],
+      [
+       -71.0636495,
+       42.3581022
+      ],
+      [
+       -71.0636659,
+       42.3580985
+      ],
+      [
+       -71.063683,
+       42.3580974
+      ],
+      [
+       -71.0637,
+       42.3580987
+      ],
+      [
+       -71.0637164,
+       42.3581024
+      ],
+      [
+       -71.0637314,
+       42.3581085
+      ],
+      [
+       -71.0637446,
+       42.3581166
+      ],
+      [
+       -71.0637554,
+       42.3581264
+      ],
+      [
+       -71.0637634,
+       42.3581377
+      ],
+      [
+       -71.0637683,
+       42.3581499
+      ],
+      [
+       -71.0637699,
+       42.3581625
+      ],
+      [
+       -71.0637681,
+       42.3581752
+      ],
+      [
+       -71.0637631,
+       42.3581873
+      ],
+      [
+       -71.0637549,
+       42.3581985
+      ],
+      [
+       -71.063744,
+       42.3582083
+      ],
+      [
+       -71.0637307,
+       42.3582163
+      ],
+      [
+       -71.0637155,
+       42.3582222
+      ],
+      [
+       -71.0636991,
+       42.3582258
+      ],
+      [
+       -71.0636821,
+       42.358227
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "replaces": "w240316623",
+    "building:part": "yes",
+    "building:colour": "white",
+    "min_height": "37.0",
+    "height": "38.6",
+    "why": "The base of the lantern on the State House dome, replacing OpenStreetMap's single lantern part (w240316623: 8 m2, 40 m to the top). In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) the dome's shell ends 2.7 m from the axis at 37.4 m, and a level ring lies 2.4 to 2.8 m out at 38.5 m. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0636823,
+       42.3581869
+      ],
+      [
+       -71.0636696,
+       42.358185
+      ],
+      [
+       -71.0636588,
+       42.3581796
+      ],
+      [
+       -71.0636516,
+       42.3581715
+      ],
+      [
+       -71.0636491,
+       42.3581621
+      ],
+      [
+       -71.0636517,
+       42.3581526
+      ],
+      [
+       -71.063659,
+       42.3581446
+      ],
+      [
+       -71.0636699,
+       42.3581393
+      ],
+      [
+       -71.0636827,
+       42.3581374
+      ],
+      [
+       -71.0636954,
+       42.3581394
+      ],
+      [
+       -71.0637062,
+       42.3581448
+      ],
+      [
+       -71.0637134,
+       42.3581528
+      ],
+      [
+       -71.0637159,
+       42.3581623
+      ],
+      [
+       -71.0637133,
+       42.3581718
+      ],
+      [
+       -71.063706,
+       42.3581798
+      ],
+      [
+       -71.0636951,
+       42.3581851
+      ],
+      [
+       -71.0636823,
+       42.3581869
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building:part": "yes",
+    "building:colour": "white",
+    "min_height": "38.6",
+    "height": "42.5",
+    "why": "The lantern on the State House dome: its body. In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) it returns 1.4 to 1.8 m from the axis at 40 m, between the base ring at 38.5 m and the cornice at 42.5 m. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0636824,
+       42.3581775
+      ],
+      [
+       -71.0636745,
+       42.3581763
+      ],
+      [
+       -71.0636678,
+       42.358173
+      ],
+      [
+       -71.0636634,
+       42.358168
+      ],
+      [
+       -71.0636619,
+       42.3581621
+      ],
+      [
+       -71.0636635,
+       42.3581563
+      ],
+      [
+       -71.063668,
+       42.3581513
+      ],
+      [
+       -71.0636747,
+       42.358148
+      ],
+      [
+       -71.0636826,
+       42.3581469
+      ],
+      [
+       -71.0636905,
+       42.3581481
+      ],
+      [
+       -71.0636972,
+       42.3581514
+      ],
+      [
+       -71.0637016,
+       42.3581564
+      ],
+      [
+       -71.0637031,
+       42.3581623
+      ],
+      [
+       -71.0637015,
+       42.3581681
+      ],
+      [
+       -71.063697,
+       42.3581731
+      ],
+      [
+       -71.0636903,
+       42.3581764
+      ],
+      [
+       -71.0636824,
+       42.3581775
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building:part": "yes",
+    "building:colour": "white",
+    "min_height": "42.5",
+    "height": "44.9",
+    "roof:shape": "dome",
+    "roof:height": "1.9",
+    "roof:colour": "#DAA520",
+    "roof:material": "gold",
+    "why": "The lantern on the State House dome: its cornice and cap. In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) the cornice reaches 2.4 m from the axis at 42.5 to 43 m, and the cap narrows from 1.9 m at 44 m to 1.1 m at 44.5 m. The gold is that of OpenStreetMap's lantern roof. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0636824,
+       42.3581838
+      ],
+      [
+       -71.0636712,
+       42.3581821
+      ],
+      [
+       -71.0636618,
+       42.3581774
+      ],
+      [
+       -71.0636555,
+       42.3581704
+      ],
+      [
+       -71.0636534,
+       42.3581621
+      ],
+      [
+       -71.0636556,
+       42.3581538
+      ],
+      [
+       -71.063662,
+       42.3581468
+      ],
+      [
+       -71.0636715,
+       42.3581422
+      ],
+      [
+       -71.0636827,
+       42.3581406
+      ],
+      [
+       -71.0636938,
+       42.3581423
+      ],
+      [
+       -71.0637032,
+       42.358147
+      ],
+      [
+       -71.0637095,
+       42.358154
+      ],
+      [
+       -71.0637116,
+       42.3581623
+      ],
+      [
+       -71.0637094,
+       42.3581706
+      ],
+      [
+       -71.063703,
+       42.3581775
+      ],
+      [
+       -71.0636935,
+       42.3581822
+      ],
+      [
+       -71.0636824,
+       42.3581838
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building:part": "yes",
+    "building:colour": "#DAA520",
+    "min_height": "44.7",
+    "height": "46.8",
+    "roof:shape": "pyramidal",
+    "roof:height": "2.1",
+    "roof:colour": "#DAA520",
+    "roof:material": "gold",
+    "why": "The finial on the State House lantern (the gilded pine cone). In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) the highest returns on the building are here: 46.76, 46.72 and 46.66 m, within half a metre of the axis, above the cap's 44.9 m. Drawn as a slim cone; the cone's width (0.9 m) is the spread of those returns, not a measurement of the finial. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0636825,
+       42.3581662
+      ],
+      [
+       -71.0636786,
+       42.358165
+      ],
+      [
+       -71.063677,
+       42.3581622
+      ],
+      [
+       -71.0636787,
+       42.3581593
+      ],
+      [
+       -71.0636825,
+       42.3581581
+      ],
+      [
+       -71.0636864,
+       42.3581593
+      ],
+      [
+       -71.063688,
+       42.3581622
+      ],
+      [
+       -71.0636863,
+       42.3581651
+      ],
+      [
+       -71.0636825,
+       42.3581662
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "replaces": "w824935872",
+    "building:part": "yes",
+    "portico": "classical",
+    "building:material": "brick",
+    "roof:colour": "grey",
+    "height": "19.1",
+    "portico:base": "2.7",
+    "portico:floor": "9.75",
+    "portico:parapet": "0.9",
+    "direction": "168.5",
+    "why": "The portico of the State House's Beacon Street front: an arcade under a colonnade. OpenStreetMap has it as a strip a metre or two wide round the whole front block (w824935872, 223 m2, 20 m), and the City's 3D model as a solid block, which the model drew as a brick wall. In the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) its flat roof is 19.06 m up (3,949 returns) and 29 m wide, centred on the dome's axis, with a parapet along its front at 20.0 m and its cornice's edge 14.6 m in front of the axis; under the roof's edge the colonnade's floor returns at 9.75 m, with a balustrade at 10.75 m along its front; and the floor of the arcade, at the top of the entrance steps, at 2.7 m. The front faces 168.5 degrees (the bearing at which the roof's front edge is straightest: 3 cm of scatter). `portico:base`, `portico:floor` and `portico:parapet` are those levels. The outline runs from the front wall of the City's 3D model (8.3 m in front of the axis; the lidar sees the roof, not the wall under it) to 14.3 m, the face of the entablature. The arches, the columns and their number are the generic shape of a portico (porticos.py), not measured. Brick is the material OpenStreetMap and the City's assessment give the front. Heights are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88), which is where the model stands the building."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0634891,
+       42.3581144
+      ],
+      [
+       -71.063832,
+       42.358064
+      ],
+      [
+       -71.0638179,
+       42.3580111
+      ],
+      [
+       -71.0634749,
+       42.3580614
+      ],
+      [
+       -71.0634891,
+       42.3581144
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

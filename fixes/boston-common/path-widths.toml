@@ -1,0 +1,102 @@
+# Boston Common: widths of the main paths, measured on the MassGIS 15 cm aerial photographs (spring 2025 and spring 2023).
+# Each width is the median over eight cross-sections along the way, taken between the strongest light/dark edges either side of the centre line; the two years agree.
+
+["w850688508"]
+why = "Drawn 3 m wide (the default for a footway, or the map's tag); the path measures 7.5 m (2025) and 6.8 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 7 m."
+at = [42.355886, -71.064906]
+set = { width = "7" }
+
+["w172126955"]
+why = "Drawn 3 m wide (the default for a footway, or the map's tag); the path measures 6.0 m in both between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 6 m."
+at = [42.356519, -71.063372]
+set = { width = "6" }
+
+["w1133860694"]
+why = "Drawn 3 m wide (the default for a footway, or the map's tag); the path measures 6.5 m (2025), 6.9 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 6.5 m."
+at = [42.353625, -71.064752]
+set = { width = "6.5" }
+
+["w1133860696"]
+why = "Drawn 4 m wide (the default for a footway, or the map's tag); the path measures 6.2 m (2025), 6.0 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 6 m."
+at = [42.354910, -71.064039]
+set = { width = "6" }
+
+["w23786727"]
+why = "Drawn 4.5 m wide (the default for a footway, or the map's tag); the path measures 7.5 m (2025), 6.5 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 7 m."
+at = [42.354707, -71.067415]
+set = { width = "7" }
+
+["w23786715"]
+why = "Drawn 4 m wide (the default for a footway, or the map's tag); the path measures 6.5 m (2025), 6.2 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 6.3 m."
+at = [42.355468, -71.066426]
+set = { width = "6.3" }
+
+["w850688509"]
+why = "Drawn 4.5 m wide (the default for a footway, or the map's tag); the path measures 6.9 m (2025), 5.3 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 6 m."
+at = [42.355501, -71.067883]
+set = { width = "6" }
+
+["w1148989904"]
+why = "Drawn 2 m wide (the default for a footway, or the map's tag); the path measures 5.4 m (2025), 5.6 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 5.5 m."
+at = [42.355369, -71.064048]
+set = { width = "5.5" }
+
+["w1148989908"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 5.3 m (2025), 4.1 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 4.7 m."
+at = [42.355606, -71.067166]
+set = { width = "4.7" }
+
+["w1131759737"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 4.2 m (2025), 4.1 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 4.2 m."
+at = [42.355263, -71.064474]
+set = { width = "4.2" }
+
+["w448434104"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 4.0 m (2025), 4.7 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 4.3 m."
+at = [42.354053, -71.065914]
+set = { width = "4.3" }
+
+["w23786805"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 2.9 m (2025), 3.3 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.1 m."
+at = [42.353173, -71.066551]
+set = { width = "3.1" }
+
+["w842253913"]
+why = "Drawn 2 m wide (the default for a footway, or the map's tag); the path measures 3.8 m (2025), 4.1 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 4 m."
+at = [42.355517, -71.065030]
+set = { width = "4" }
+
+["w1334823300"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 3.5 m in both between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.5 m."
+at = [42.352967, -71.066905]
+set = { width = "3.5" }
+
+["w23786785"]
+why = "Drawn 2 m wide (the default for a footway, or the map's tag); the path measures 2.8 m (2025), 3.4 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.1 m."
+at = [42.352752, -71.064831]
+set = { width = "3.1" }
+
+["w1148989905"]
+why = "Drawn 2 m wide (the default for a footway, or the map's tag); the path measures 3.3 m (2025), 3.5 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.4 m."
+at = [42.355801, -71.066242]
+set = { width = "3.4" }
+
+["w97830870"]
+why = "Drawn 2 m wide (the default for a footway, or the map's tag); the path measures 4.7 m (2025), 3.9 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 4.3 m."
+at = [42.353583, -71.065310]
+set = { width = "4.3" }
+
+["w23786816"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 3.6 m (2025), 3.5 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.5 m."
+at = [42.353297, -71.065871]
+set = { width = "3.5" }
+
+["w34404720"]
+why = "Drawn 2.2 m wide (the default for a footway, or the map's tag); the path measures 3.5 m (2025), 2.9 m (2023) between its edges across eight cross-sections in the MassGIS 15 cm leaf-off aerial photographs of spring 2025 and spring 2023 (credit MassGIS), so the width is set to 3.2 m."
+at = [42.355795, -71.064591]
+set = { width = "3.2" }
+
+["w23787089"]
+why = "The ring path round the Frog Pond is drawn 2 m wide; across it the asphalt measures 3.5 m (between the pale concrete deck and the lawn) at the north side in both the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS), and about 3.5 m again at the south side in 2025, so the width is set to 3.5 m."
+at = [42.356321, -71.065632]
+set = { width = "3.5" }

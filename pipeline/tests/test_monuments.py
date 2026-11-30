@@ -344,3 +344,52 @@ def test_monument_fix_files_load_and_only_touch_tags_the_pipeline_reads():
     equestrian = [i for i, p in mine.items() if p["set"].get("statue") == "equestrian"]
     assert "n358276954" in equestrian  # the Washington statue
     assert mine["n358276954"]["set"]["material"] == "bronze;granite"  # a bronze figure, not a granite one
+
+
+# --- a tall memorial column (monuments.grand_column) ---------------------------------------------------------------------------
+def test_a_memorial_column_of_15_m_or_more_is_a_monument_with_figures_and_a_shorter_one_is_a_plain_shaft():
+    from boston_pipeline import monuments
+
+    tall, short = _build("column", height=21.0), _build("column", height=8.0)
+    assert monuments.GRAND_COLUMN_MIN_HEIGHT == 15.0
+    assert _triangle_count(tall) > 2500 > _triangle_count(short)  # eight figures and a statue, not one shaft
+    assert _triangle_count(_build("column", height=14.9)) < 300 < _triangle_count(_build("column", height=15.0))
+
+
+def test_the_grand_column_is_the_stated_height_with_a_wide_stepped_base_and_a_thick_shaft():
+    mesh = _build("column", x=10.0, y=20.0, height=21.0)
+    _check_solid(mesh)
+    enu = _enu(mesh) - np.array([10.0, 20.0, 0.0])
+    assert enu[:, 2].max() == pytest.approx(21.0, abs=0.05)
+    assert 0 <= enu[:, 2].min() < 1e-6
+    reach = np.maximum(np.abs(enu[:, 0]), np.abs(enu[:, 1]))
+    base = enu[enu[:, 2] < 0.31]
+    assert np.abs(base[:, :2]).max() == pytest.approx(0.40 * 21.0 / 2, abs=0.1)  # the widest step, 8.4 m across
+    shaft = enu[(enu[:, 2] > 9.0) & (enu[:, 2] < 14.0)]
+    assert 0.8 < np.hypot(shaft[:, 0], shaft[:, 1]).max() < 1.15  # a shaft about 1.9 m through, its bands a little more
+    pedestal = enu[(np.maximum(np.abs(enu[:, 0]), np.abs(enu[:, 1])) > 1.5) & (enu[:, 2] > 0.0)]
+    assert 0.30 < pedestal[:, 2].max() / 21.0 < 0.40  # the base and pedestal end about a third of the way up, as the lidar shows on the Common's
+    plain = _enu(_build("column", height=14.0)) - np.array([10.0, 20.0, 0.0])
+    assert reach.max() > 3 * np.hypot(plain[:, 0], plain[:, 1]).max() / 4  # the whole monument stands wider than a plain shaft
+
+
+def test_the_grand_column_carries_figures_on_four_projecting_blocks_and_a_statue_on_top():
+    mesh = _build("column", x=0.0, y=0.0, height=21.0, direction=0.0)
+    enu = _enu(mesh)
+    die_half = 0.19 * 21.0 / 2
+    # Figures stand on a block on each of the four faces: geometry beyond the die's side, between the base and the die's top.
+    band = enu[(enu[:, 2] > 1.6) & (enu[:, 2] < 5.5)]
+    for axis in (0, 1):
+        assert band[:, axis].max() > die_half + 0.8 and band[:, axis].min() < -die_half - 0.8
+    top = enu[enu[:, 2] > 18.2]
+    assert np.hypot(top[:, 0], top[:, 1]).max() < 1.3  # a standing figure on the column's drum
+    assert _triangle_count(mesh) < 4500
+
+
+def test_the_grand_column_scales_with_its_height_and_keeps_every_step_walkable():
+    for height in (15.0, 21.0, 40.0):
+        enu = _enu(_build("column", x=0.0, y=0.0, height=height))
+        assert enu[:, 2].max() == pytest.approx(height, abs=0.05)
+        steps = sorted(set(np.round(enu[(np.abs(enu[:, 0]) > 0.1 * height) & (enu[:, 2] < 1.0), 2], 3)))
+        gaps = [b - a for a, b in zip([0.0, *steps], steps)]
+        assert max(gaps) <= 0.31

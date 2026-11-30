@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "barrier": "fence",
+        "fence_type": "railing",
+        "material": "steel",
+        "colour": "#1f5a3c",
+        "height": "1.2",
+        "why": "A green steel fence of flat vertical bars on the Storrow Drive side of the riverside bike path at Boston University, about 140 m of it, along the road edge where Storrow Drive's carriageway widens beside the path: the project owner's photographs of 28 November 2026 (160030, 160042, 160043) show it, the path beside it and the bars' dark park green. Its position is the thin dark line of posts and shadow along the carriageway's north edge in the MassGIS leaf-off aerial photograph (spring 2023, checked against 2025), traced at x = -2735 to -2600 m, y = -896 to -874 m; the line is there in both years. Its height is about 1.2 m: against the runner in photograph 160030 and the guard rail across the road (0.7 m) it stands a little under chest height. Only this stretch is traced: the same fence may continue west and east, where the aerial photograph shows no clear line."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-71.096256, 42.350728], [-71.095953, 42.350723], [-71.095649, 42.35073], [-71.095588, 42.350737], [-71.095382, 42.350759], [-71.095155, 42.350792], [-71.095042, 42.350812], [-71.094908, 42.350849], [-71.094762, 42.350884], [-71.094616, 42.350918]]
+      }
+    }
+  ]
+}

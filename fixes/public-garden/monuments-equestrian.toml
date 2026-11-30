@@ -3,9 +3,9 @@
 # as a person standing on a pedestal.
 
 ["n358276954"]
-why = "This is the equestrian statue of George Washington: the node's own wikipedia tag is 'Equestrian statue of George Washington (Boston)', and the project owner describes it as a bronze horse and rider on a tall granite pedestal. The existing material=granite is the pedestal's; the figure is bronze, written 'bronze;granite' as on the Samuel Adams statue (n4776867029)."
+why = "This is the equestrian statue of George Washington: the node's own wikipedia tag is 'Equestrian statue of George Washington (Boston)', and the project owner describes it as a bronze horse and rider on a tall granite pedestal. The existing material=granite is the pedestal's; the figure is bronze, written 'bronze;granite' as on the Samuel Adams statue (n4776867029). Its height in OpenStreetMap is 11.58 m (38 ft), but the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program) has nothing that high here: the pedestal's top returns at 3.8 to 4.5 m above the ground round it, the horse's back at 7.3 m and the highest return of all, on the rider, at 8.39 m. The height is set to 8.5 m, that return and a little for the tip a pulse can miss."
 at = [42.35385, -71.07095]
-set = { statue = "equestrian", material = "bronze;granite" }
+set = { statue = "equestrian", material = "bronze;granite", height = "8.5" }
 
 ["n5746127199"]
 why = "This is the equestrian statue of Joseph Hooker at the State House: the node's own wikipedia tag is 'Equestrian statue of Joseph Hooker'."

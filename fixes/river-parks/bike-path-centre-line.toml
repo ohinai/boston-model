@@ -1,0 +1,7 @@
+# The dashed yellow centre line of the Dr. Paul Dudley White Path on the Boston bank (markings.py reads `lane_markings`;
+# `lane_markings:from` and `:to` are metres along the way from its first node, here the west end).
+
+["w1115824699"]
+why = """The project owner's photographs of 28 November 2026 (160030, 160042, 160043 at Boston University, the stacked tower in view; 161444, 161501, 161503 between the sea-wall railing and the Storrow Drive ramp's painted wall) show a dashed yellow centre line on this path, 1 m dashes about 3.5 m apart. The MassGIS aerial photograph (leaf-off, spring 2023) shows the same dashes from x = -3260 m (just east of the Marsh Chapel footbridge, west of Silber Way) to the Harvard Bridge, except along the 125 m or so where the path runs under the ramp (about x = -2580 to -2455), which the photograph is too dark to read; the line is drawn there too, as the path is one path. The way is 1,645 m long and runs from the BU Bridge to the Harvard Bridge: only the part from 554 m on is tagged. The Cambridge bank is another way."""
+at = [42.35196, -71.09067]
+set = { lane_markings = "yes", "lane_markings:from" = "554" }

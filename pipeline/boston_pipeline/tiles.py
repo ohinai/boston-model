@@ -25,18 +25,19 @@ from . import extras, stadium, world
 from .barriers import add_barrier, add_gate, gate_plan, gate_swing_side, join_gates
 from .bridges import SUSPENSION, add_bridge, bridge_style, deck_height
 from .facing import bench_facings
-from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, parse_colour, polygons_of
+from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, parse_colour, polygons_of, storey_height
 from .furniture import add_object
 from .gltf import Material, write_glb
 from .groundlook import add_bed_planting, add_lawn, add_mulch, bed_style, mulch_radius
-from .markings import add_asphalt, add_paint, plan as plan_markings
+from .markings import add_asphalt, add_paint, add_path_paint, plan as plan_markings
 from .mesh import MeshBuilder, add_flat, add_skirt, add_walls, colour_bytes
 from .pavilions import add_dock_edge, add_pavilion, painted_pier, roof_shape
 from .playgrounds import add_open_structure, add_plots
+from .porticos import add_portico, is_portico
 from .roofs import add_roof, plan_roof
 from .sports import add_marks as add_sports_marks, plan as plan_sports
 from .streetfurniture import street_objects
-from .city3d import add_shell
+from .city3d import add_shell, wall_rise
 from .tiers import add_tiered
 from .trees import add_tree, describe
 
@@ -97,9 +98,13 @@ MATERIALS = {
 # air, but it is neutral grey; in the model's shade it was blue, because shade is
 # lit by the sky alone. So asphalt paths are darker than the aerial's ratio and
 # warm, which comes out neutral in shade and a warm grey in the sun.
+# Brick paving is duller than a brick wall: in the MassGIS leaf-off photograph of 2023
+# the Common's brick paths are about as light as its asphalt and only a tenth redder
+# (sunlit medians 158,142,130 against 155,155,145). The colour here is between that
+# and the brighter red it shows from the ground; the first choice came out pink.
 COVERS = {
     "paths": {
-        "wood": "#8b7f6b", "brick": "#a8705a", "sett": "#94908a", "metal": "#7f8386",
+        "wood": "#8b7f6b", "brick": "#946f5f", "sett": "#94908a", "metal": "#7f8386",
         "paving_stones": "#b3ada3", "concrete": "#bdb9b0", "gravel": "#b3a688", "sand": "#cdbb93",
         "dirt": "#9c8566", "asphalt": "#857d70", "paved": "#b9b4a8",
     },
@@ -127,6 +132,8 @@ PIER_SIZE = 1.3
 PIER_ABOVE_DECK = 1.1
 PIER_STONE = "#a9a59b"
 PIER_LAMP = 2.8  # a lamp on a pier is a lantern on a short post, not a full lamp post
+# A bench that stands on one of these (the lawns, not paving or a bed) stands on a concrete pad (furniture.py).
+BENCH_PAD_COVERS = {"grass", "lawn", "meadow"}
 # Objects drawn in the `monuments` layer; every other kind goes in `furniture`.
 MONUMENT_KINDS = {"plaque", "stele", "obelisk", "column", "statue", "sculpture", "monument", "fountain", "lantern"}
 MIN_AREA = 0.05  # square metres; smaller slivers are dropped
@@ -668,6 +675,7 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
     # Paint on the carriageway, a few centimetres above it (see markings.py).
     paint = MeshBuilder("markings", colours=True)
     add_paint(paint, ctx.markings, tile_box, [polygon for polygon, _ in surfaces["roads"]], ROAD_Z, origin)
+    add_path_paint(paint, ctx.markings, tile_box, [polygon for polygon, _ in surfaces["paths"]], 0.0, origin)  # the centre line of a bike path
     add_sports_marks(paint, ctx.sports, tile_box, origin)  # and the lines, dirt and nets of the pitches (see sports.py)
 
     # Planted beds: bare soil at the edge, and a low mass of planting in from it.
@@ -712,26 +720,32 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             continue
         if add_open_structure(ctx, walls, roofs, building, origin, feature=index):  # a bandstand or gazebo: an open roof on posts, not a box (see playgrounds.py)
             continue
+        if is_portico(building.tags):  # an arcade under a colonnade, not a box (see porticos.py)
+            add_portico(walls, roofs, building, origin, feature=index, against=[p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon])
+            continue
         wall = colour_bytes(building.wall_colour)
         roof = colour_bytes(building.roof_colour)
+        storey = storey_height(building.tags, building.height - building.min_height)  # one row of windows per storey the map counts
         if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
+            storey = storey_height(building.tags, wall_rise(building.shells) or building.height)  # the model's walls, not a stated height
             for shell in building.shells:
-                add_shell(walls, roofs, shell, origin, wall, roof, feature=index)
+                add_shell(walls, roofs, shell, origin, wall, roof, feature=index, shops=building.shops, storey=storey)
             for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
-                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True)
+                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True, shops=building.shops, storey=storey)
                 add_flat(roofs, piece, building.height, origin, roof, feature=index)
             continue
         if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
-            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index)
+            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index, shops=building.shops, storey=storey)
             continue
         # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
         pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
         if pitched is None:
-            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True)
+            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, storey=storey)
             add_flat(roofs, building.polygon, building.height, origin, roof, feature=index)
         else:
             if pitched.eave - building.min_height > 0.05:  # a spire starts where the part below it ends
-                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True)
+                under_roof = storey_height(building.tags, pitched.eave - building.min_height)  # the storeys are below the eaves
+                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, storey=under_roof)
             add_roof(walls, roofs, building, pitched, origin, feature=index)
         if building.min_height > 0.5:
             underside = colour_bytes(building.wall_colour, 0.6)
@@ -783,6 +797,8 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
     furniture = MeshBuilder("furniture", colours=True, features=True)
     monuments = MeshBuilder("monuments", colours=True, features=True)
     figures = MeshBuilder("figures", colours=True, features=True)
+    lawn = unary_union([polygon for polygon, cover in surfaces["green"] if cover in BENCH_PAD_COVERS])
+    shapely.prepare(lawn)
     for thing in ctx.objects.get((tx, ty), []):
         base, height = 0.0, thing.height
         # What the data says, else what the thing would look at (benches), else north.
@@ -804,7 +820,7 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             direction=direction, height=height, size=thing.size, colour=thing.colour,
             material=thing.material, variant=thing.variant, seed=zlib.crc32(thing.id.encode()),
             feature=register(thing.id, thing.kind, thing.x, thing.y, thing.name), base=base, figures=figures,
-            tags=thing.tags,
+            tags=thing.tags, pad=thing.kind == "bench" and not pier and lawn.contains(ShapelyPoint(thing.x, thing.y)),
         )
 
     # Fences, walls and the like: each is listed once in this tile however many pieces are left of it.

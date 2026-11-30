@@ -206,6 +206,8 @@ def add_walls(
     colour=None,
     feature: int = 0,
     facade: bool = False,
+    shops: bool = True,
+    storey: float | None = None,
 ) -> None:
     """Outward-facing vertical walls around every ring of `polygon`.
 
@@ -221,7 +223,7 @@ def add_walls(
     A wall of more than MAX_STOREYS storeys carries no storey count (the shader then draws no cornice).
     """
     polygon = orient(polygon, 1.0)
-    floors = max(1, round((z1 - z0) / FLOOR_HEIGHT))
+    floors = max(1, round((z1 - z0) / (storey or FLOOR_HEIGHT)))  # `storey`: one storey's height where the map counts them (features.storey_height)
     for ring in [polygon.exterior, *polygon.interiors]:
         coords = np.asarray(ring.coords)[:, :2] - origin
         a, b = coords[:-1], coords[1:]
@@ -247,7 +249,7 @@ def add_walls(
         start, end = np.zeros(count), bays
         bottom = np.zeros(count)
         if facade:
-            start, end = facade_u(a, length, bays, raised=z0 > 0.5)
+            start, end = facade_u(a, length, bays, raised=z0 > 0.5 or not shops)  # no shop front on a building that has none (features.shopless)
             bottom = np.full(count, float(floors * STOREY_STRIDE if floors <= MAX_STOREYS else 0))
         tops = bottom + float(floors)
         uvs = np.stack(
@@ -272,7 +274,7 @@ def add_walls(
 
 
 def add_wall_edges(
-    builder: MeshBuilder, a, b, z0, z1, origin, colour=None, feature: int = 0
+    builder: MeshBuilder, a, b, z0, z1, origin, colour=None, feature: int = 0, shops: bool = True, storey: float | None = None
 ) -> None:
     """Facade walls along separate edges, as `add_walls(facade=True)` draws them, each edge with its own foot and top.
 
@@ -293,8 +295,8 @@ def add_wall_edges(
         return
     normal = np.column_stack([delta[:, 1], -delta[:, 0], np.zeros(count)]) / length[:, None]
     bays = np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0)
-    floors = np.maximum(1, np.round((z1 - z0) / FLOOR_HEIGHT))
-    start, end = facade_u(a, length, bays, raised=z0 > 0.5)
+    floors = np.maximum(1, np.round((z1 - z0) / (storey or FLOOR_HEIGHT)))
+    start, end = facade_u(a, length, bays, raised=(z0 > 0.5) | (not shops))
     bottom = np.where(floors <= MAX_STOREYS, floors * STOREY_STRIDE, 0.0)
     tops = bottom + floors
     positions = np.stack(

@@ -189,6 +189,32 @@ recognises them at eye level.
     2025 (`fixes/public-garden/street-*`).
   - Asphalt park paths are darker and warm, which reads neutral in shade (they came out pale blue-grey).
   - `ground` waits out Wikimedia's rate limit and carries on an interrupted search.
+- **Measured heights, and the Common's landmarks (third round, 30 November 2026).**
+  - Tree heights are measured from the USGS lidar point cloud of spring 2021 (`lidar.py`, `measured/`): 4,146 of the
+    pilot's 5,609 trees, with the trees the lidar cannot see properly set aside by rule (under a roof or a neighbour, or a
+    sapling where the lidar saw an old tree). The Public Garden's 51 clipped evergreens, guessed at 3.5 m, measure 2.2 to
+    3.1 m and are drawn as the broad low domes the photographs show. 71 buildings that stood at a guessed 12 m (kiosks,
+    pavilions, the two carousels) take a measured roof.
+  - The same lidar corrects three landmarks: the Soldiers and Sailors Monument is 25.2 m (it was 21 m from a shadow),
+    the Washington statue 8.5 m (tagged 11.6 m), and the Parkman Bandstand is redrawn to its measured podium, colonnade,
+    dome and stair.
+  - On the Common: the bandstand is a domed colonnade on a podium, the monument a stepped base, a pedestal with bronze
+    figure groups, a banded column and a statue; the Frog Pond carousel is a round striped pavilion and a lone stand of
+    bleachers is rows of seats (`playgrounds.py`, `monuments.py`). Flagstaff Hill's ring and spokes are brick, 20 paths
+    have their measured widths, and the Frog Pond's deck is its real outline (MassGIS aerials of 2023 and 2025).
+  - Along the river, from the owner's photographs: the bike path's dashed yellow centre line (one stretch, from the Marsh
+    Chapel footbridge to the Harvard Bridge, tagged `lane_markings=yes`), 140 m of green fence between the path and Storrow Drive, and a concrete pad
+    under every bench that stands on lawn.
+  - Brick paving is a duller, browner red, measured against asphalt in the MassGIS aerial (it came out pink).
+  - The State House is drawn from the City's 3D model, which it could not use before (the map's heights for its parts
+    were 4 to 7 m low, and the building stands on a 10 m slope): real roofs for the Bulfinch front, the marble wings and
+    the annex, each part in its own colours; a gold dome, drum, lantern and finial sized from the lidar (46.8 m to the
+    finial's tip above the front lawn); and its portico as an arcade under twelve columns (`porticos.py`,
+    `fixes/beacon-hill/`). Its rear annex is yellow brick and its front has three storeys of windows, both on the
+    owner's word. Buildings mapped in parts now share their model part by part (63 in the pilot), government
+    buildings, churches and schools get no shop fronts, and every building shows a row of windows for each storey the
+    map counts (2,046 buildings in the pilot have a usable count; about half of them change by a row or more).
+  - The Brewer Fountain is a tiered fountain, its pool, basins and height from the lidar and the aerial.
 
 ### Still to do
 
@@ -202,17 +228,32 @@ recognises them at eye level.
   where the real ones are heavy cast iron with a fluted base; the Esplanade's are
   tall plain poles with a box head. The park lamp is one of the three hand-made
   assets, which are tabled, so this needs the owner's word.
-- Park buildings and monuments on the Common, all drawn as stand-ins: the Parkman
-  Bandstand (a white domed colonnade, drawn as a small green-roofed gazebo), the
-  Soldiers and Sailors Monument (a plain shaft), the Frog Pond pavilion, the two
-  garage entrance pavilions, the carousel, the Embrace memorial.
-- Brick paths and plazas on the Common that the data gives no surface for; dirt
-  infields and tall fences round its ball fields.
-- Along the river: the yellow dashed centre line on the bike path, the green
-  picket fence between the path and Storrow Drive at Boston University (not in
-  the data), benches on concrete pads, the natural banks with shrubs.
-- Clipped evergreens in the Garden are drawn taller than wide; the photographs
-  show broad mounds. Their height is a guess (they were found from the air).
+- Park buildings and monuments on the Common still drawn as stand-ins: the Frog
+  Pond pavilion, the two garage entrance pavilions (granite and iron lattice; the
+  facade shader has no such wall) and the Embrace memorial. The Brewer Fountain
+  has no figures and a generic pedestal. The bandstand's stair is the measured
+  plan with generic steps, and the lawn shows between its podium and the paved
+  ring round it.
+- The State House: whether the block between the Bulfinch front and the yellow
+  annex is red or yellow brick has not been checked (it is drawn red); the
+  wings' and the annex's rows of windows follow the map's count of three, which
+  nobody has checked; the windows behind the columns are two plain rows; the
+  pediment over the columns is the City model's block, not a triangle; the front lawn's terraces are flat, and from Derne Street the rear is
+  10 m short, until there is terrain.
+- A row of houses the City modelled as one is still drawn in one house's colours
+  and answers to one id; only buildings mapped in parts share their model.
+- Shop fronts are still placed by chance on brick walls; the map's `shop` nodes
+  say where they really are.
+- Kerbs along the Common's brick paths, and tall fences round its ball fields.
+  (The ground checks' other claims about its ground, wide grey plazas at the
+  garage pavilions and a dirt infield on the baseball field, did not hold up
+  against the aerials.)
+- Along the river: the railing on the sea wall by the Harvard Bridge (the data's
+  green railing way lies along Storrow Drive, mostly inside the carriageway, and
+  is cut away), the centre line on the rest of the bike path, the Esplanade's
+  lamps, the natural banks with shrubs.
+- Other statues' heights against the lidar: several stand under tree crowns and
+  need their returns picked by hand, as the Washington statue's were.
 - The skyline and landmark buildings, such as the Arlington Street Church
   spire. The data has no tower parts or heights for it or for Emmanuel Church,
   so this needs part outlines from a source we may use.
@@ -233,9 +274,12 @@ recognises them at eye level.
 
 **Trees that read as trees**
 
-- Measured heights and crown widths, from the 2021 USGS lidar point cloud. This
-  needs a reader for LAZ files. Heights cannot be read from the aerial
-  photographs, which only give crown width and whether a crown exists.
+- Measured heights for the rest of the `boston` area: `boston-pipeline lidar
+  boston` needs on the order of 40 more lidar tiles (5 to 7 GB at about 100 KB/s).
+  Until then only the pilot's trees and guessed roofs are measured.
+- Crown widths from the same point cloud; today a measured height sits on a crown
+  estimated from the trunk. The leaf-off shortfall of a bare crown's top is not
+  quantified, and a tree under an unmapped neighbour takes the neighbour's height.
 - Foliage that reaches the ground (spruce, thuja) can still be entered up to
   the trunk, and the 43 clipped domes have no trunk to bump into.
 - Crown undersides are dark and featureless.

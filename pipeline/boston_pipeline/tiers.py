@@ -190,13 +190,13 @@ def walls(tiers: Tiers) -> list[list[tuple[tuple[float, float], tuple[float, flo
     return out
 
 
-def add_tiered(wall_builder: MeshBuilder, roof_builder: MeshBuilder, tiers: Tiers, origin, wall_colour, roof_colour, feature: int = 0) -> None:
+def add_tiered(wall_builder: MeshBuilder, roof_builder: MeshBuilder, tiers: Tiers, origin, wall_colour, roof_colour, feature: int = 0, shops: bool = True, storey: float | None = None) -> None:
     """The walls (in `wall_builder`, with facade UVs) and the flat roofs (in `roof_builder`) of a stepped building."""
     for run in walls(tiers):
         a = np.array([edge[0] for edge in run])
         b = np.array([edge[1] for edge in run])
         foot = np.array([edge[2] for edge in run])
         top = np.array([edge[3] for edge in run])
-        add_wall_edges(wall_builder, a, b, foot, top, origin, wall_colour, feature)
+        add_wall_edges(wall_builder, a, b, foot, top, origin, wall_colour, feature, shops=shops, storey=storey)
     for polygon, height in prisms(tiers):
         add_flat(roof_builder, polygon, height, origin, roof_colour, feature=feature)

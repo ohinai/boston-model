@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import tomllib
@@ -11,13 +12,14 @@ from pathlib import Path
 
 from shapely.geometry import box
 
-from . import assessor, brookline, city3d, cityheights, fixes, inventory, lookup, osm, world
+from . import assessor, brookline, city3d, cityheights, fixes, inventory, lidar, lookup, osm, world
 from .features import Scene, classify
 from .tiles import build, sea_polygons
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = ROOT / "web" / "public" / "tiles"
 FIXES = ROOT / "fixes"
+MEASURED = ROOT / "measured"  # the committed tables of heights measured from lidar (lidar.py)
 
 
 def _areas() -> dict:
@@ -44,7 +46,7 @@ def _trees_path(name: str) -> Path:
     return ROOT / "data" / "raw" / name / "trees.json"
 
 
-EXTRA_SOURCES = ("brookline", "city_heights", "city3d", "assessor")  # what an area's `extra_sources` in areas.toml may list
+EXTRA_SOURCES = ("brookline", "city_heights", "city3d", "assessor", "lidar")  # what an area's `extra_sources` in areas.toml may list
 
 
 def _extra_sources(area: dict) -> list[str]:
@@ -55,8 +57,9 @@ def _extra_sources(area: dict) -> list[str]:
     return names
 
 
-def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
-    """Source data for an area with this repository's fixes applied, interpreted."""
+def _scene(name: str, measured: bool = True) -> tuple[Scene, dict, fixes.Applied]:
+    """Source data for an area with this repository's fixes applied, interpreted. `measured=False` leaves out the lidar heights
+    (`boston-pipeline lidar` measures against the scene as it is without them)."""
     raw = _raw_path(name)
     if not raw.exists():
         raise SystemExit(f"{raw} not found; run `boston-pipeline fetch {name}` first")
@@ -94,10 +97,13 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
         else:
             print(f"{parcels_file} not found; run `boston-pipeline fetch {name}` to download the City of Boston's property assessment")
     try:
-        applied = fixes.apply(elements, fixes.load(FIXES))
+        loaded = fixes.load(FIXES)
+        applied = fixes.apply(elements, loaded)
     except fixes.FixError as error:
         raise SystemExit(f"error in a fix file:\n  {error}") from error
     elements = applied.elements
+    # The ids whose `height` a fix set or removed: on a tree, the only height that stands against a measured one (lidar.keeps_height).
+    payload["fixed_heights"] = sorted(ident for ident, patch in loaded.patches.items() if "height" in patch["set"] or "height" in patch["unset"])
     if town:
         # After the fixes, so that a fix's `height` or `building:levels` is never overruled.
         elements, payload["brookline_heights"] = brookline.apply_heights(elements, town_footprints[0])
@@ -110,6 +116,10 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
         # After the fixes, so that a fix's `building:colour` or `building:material` is never overruled; before classify, which reads it.
         elements, payload["assessor"] = assessor.apply_materials(elements, parcels[0], parcels[1])
         payload["assessor"]["set_aside"] = parcels[2]
+    if measured and "lidar" in _extra_sources(_area(name)):
+        # After everything else that states a height, and only for a building with none of its own, one that is still a guess.
+        elements, given = lidar.apply_buildings(elements, lidar.read_buildings(MEASURED / lidar.BUILDING_TABLE))
+        payload["lidar_buildings"] = given
     scene = classify(elements)
     if city is not None:
         payload["city_steps"] = cityheights.step_buildings(scene, city[0])  # roofs that step, from the same parts (see tiers.py)
@@ -126,6 +136,11 @@ def _scene(name: str) -> tuple[Scene, dict, fixes.Applied]:
     if town:
         payload["brookline_tree_counts"] = inventory.reconcile(scene, brookline.TREE_PREFIX, other=("bprd:",), drop_in_parks=False)
     payload["trees_in_buildings"] = inventory.drop_trees_in_buildings(scene)  # after every inventory is in
+    if measured and "lidar" in _extra_sources(_area(name)):
+        # After the fixes, the inventories and the drops: a tree's own `height` (data or fix) wins, and only a surviving tree is looked up.
+        table = lidar.read_trees(MEASURED / lidar.TREE_TABLE)
+        payload["lidar_trees"] = lidar.apply_trees(scene.trees, table, payload["fixed_heights"])
+        payload["lidar_rows"] = len(table)
     return scene, payload, applied
 
 
@@ -163,7 +178,7 @@ def cmd_build(args) -> None:
         f" {stats['streets']:,} street and path segments\n"
         "  building heights: "
         + ", ".join(
-            f"{sources.get(k, 0) * 100 // total}% from {k}" for k in ("height", "levels", "default", "override", "town", "city") if k not in ("town", "city") or sources.get(k)
+            f"{sources.get(k, 0) * 100 // total}% from {k}" for k in ("height", "levels", "default", "override", "town", "city", "lidar") if k not in ("town", "city", "lidar") or sources.get(k)
         )
         + f"\n  fixes applied: {applied.patched} changed, {applied.removed} removed, {applied.added} added"
     )
@@ -194,6 +209,11 @@ def cmd_build(args) -> None:
             f"  Brookline: {heights['given']:,} building heights from the Town's footprints"
             f" ({heights['from_outbuilding']:,} outbuildings; {heights['footprints']:,} usable footprints, set aside: {heights['set_aside']})"
         )
+    if "lidar_trees" in payload:
+        print(
+            f"  USGS lidar 2021: {payload['lidar_trees']:,} of {stats['trees']:,} trees took a measured height ({payload['lidar_rows']:,} rows in measured/{lidar.TREE_TABLE}),"
+            f" {payload.get('lidar_buildings', 0):,} buildings a measured roof"
+        )
     counts = payload["tree_counts"]
     if counts["inventory"]:
         print(
@@ -220,6 +240,76 @@ def _parse_position(words: list[str]) -> tuple[float, float]:
     if lat < 0 < lon:  # given as lon, lat
         lat, lon = lon, lat
     return lat, lon
+
+
+def cmd_lidar(args) -> None:
+    """Measure every tree's height, and the roofs of buildings still drawn at a guessed height, from the USGS lidar point cloud."""
+    import zlib
+
+    from shapely.geometry import Polygon
+
+    from . import trees as tree_module
+
+    area = _area(args.area)
+    scene, payload, _ = _scene(args.area, measured=False)
+    fixed = payload["fixed_heights"]
+    folder = Path(args.folder)
+    bbox = tuple(area["bbox"])
+    files = lidar.fetch(bbox, folder) if not args.no_fetch else sorted(folder.glob(f"*{lidar.SURVEY}*.laz"))
+    if not files:
+        raise SystemExit(f"no tiles in {folder}")
+    tiles = world.tiles_covering(bbox)  # a scene holds every fix in the repository, whatever the area: only what the area's tiles hold is measured
+    x0, y0 = min(t[0] for t in tiles) * world.TILE_SIZE, min(t[1] for t in tiles) * world.TILE_SIZE
+    x1, y1 = (max(t[0] for t in tiles) + 1) * world.TILE_SIZE, (max(t[1] for t in tiles) + 1) * world.TILE_SIZE
+    targets = []
+    for tree in scene.trees:
+        if not (x0 <= tree.x < x1 and y0 <= tree.y < y1):
+            continue
+        # What the tree would be without a height the data came with (a fix's height stands: see lidar.keeps_height).
+        tags = tree.tags if lidar.keeps_height(tree, fixed) else {k: v for k, v in tree.tags.items() if k != "height"}
+        shape = tree_module.describe(tags, zlib.crc32(tree.id.encode()))
+        girth = tree_module._number(tree.tags.get("circumference"))
+        trunk = girth / math.pi * 100 if girth is not None and 0.05 <= girth <= 8 else None  # as trees.describe reads it
+        botanical = (tree.tags.get("species") or tree.tags.get("taxon") or "").strip().lower()
+        row = tree_module.GENERA.get((botanical.split(" ")[0] if botanical else (tree.tags.get("genus") or "")).strip().capitalize())
+        special = next((v for k, v in sorted(tree_module.SPECIES.items(), key=lambda kv: -len(kv[0])) if botanical.startswith(k)), None)
+        mature = (special or row or (None, None))[1]
+        crown = tree_module._number(tree.tags.get("diameter_crown")) if mature is None else None
+        targets.append(
+            lidar.Tree(tree.id, tree.x, tree.y, None if shape.measured else shape.height, shape.crown_width, lidar.tallest(mature, crown), trunk)
+        )
+    footprints = [
+        lidar.Footprint(b.id, b.polygon) for b in scene.buildings
+        if not b.part and b.min_height < 0.5 and b.roof is None and (args.all_buildings or b.height_source == "default")
+        and b.polygon.geom_type == "Polygon" and x0 <= b.polygon.centroid.x < x1 and y0 <= b.polygon.centroid.y < y1
+    ]
+    survey = lidar.Survey(targets, footprints)
+    print(f"{len(targets):,} trees and {len(footprints):,} buildings to measure on {len(files)} tiles")
+    lidar.measure(survey, files)
+    percentiles = (50, 75, 85, 90, 95, 100)
+    results, aside = survey.trees()
+    roofs, roofs_aside = survey.buildings(percentiles if args.all_buildings else ())
+    out = Path(args.out)
+    lidar.write_trees(out / lidar.TREE_TABLE, results)
+    wanted = {b.id for b in scene.buildings if b.height_source == "default"}
+    lidar.write_buildings(out / lidar.BUILDING_TABLE, [r for r in roofs if r.id in wanted])
+    report = {
+        "trees": len(targets), "measured": len(results), "buildings_measured": len(roofs), "skipped": dict(survey.skipped),
+        "points_kept": survey.points,
+    }
+    print(json.dumps(report, indent=1))
+    if args.details:
+        detail = Path(args.details)
+        detail.parent.mkdir(parents=True, exist_ok=True)
+        detail.write_text(json.dumps({
+            "report": report,
+            "trees": [{"id": r.id, "x": r.x, "y": r.y, "height": r.height, "returns": r.returns, **r.details} for r in results],
+            "trees_aside": [{"id": r.id, "x": r.x, "y": r.y, **r.details} for r in aside],
+            "buildings": [{"id": r.id, "height": r.height, "returns": r.returns, **r.details} for r in roofs],
+            "buildings_aside": [{"id": r.id, **r.details} for r in roofs_aside],
+            "estimates": {t.id: t.estimate for t in targets},
+        }), encoding="utf-8")
+        print(f"details in {detail}")
 
 
 def cmd_inspect(args) -> None:
@@ -333,6 +423,17 @@ def main(argv: list[str] | None = None) -> None:
     ground.add_argument("--force", action="store_true", help="query and download again, and capture every view again")
     ground.add_argument("--no-capture", action="store_true", help="write the photographs and sheets without the model's pictures")
     ground.set_defaults(run=cmd_ground)
+
+    measure = commands.add_parser(
+        "lidar", help="measure tree heights (and guessed building heights) from the USGS lidar survey into measured/ (needs the lidar extra)"
+    )
+    measure.add_argument("area")
+    measure.add_argument("--folder", default=ROOT / "data" / "lidar", help="where the survey's tiles are kept (default: data/lidar)")
+    measure.add_argument("--out", default=MEASURED, help="where the tables are written (default: measured/)")
+    measure.add_argument("--no-fetch", action="store_true", help="use the tiles already in the folder; ask the National Map for nothing")
+    measure.add_argument("--details", help="also write every measurement, and every reason for setting one aside, to this JSON file")
+    measure.add_argument("--all-buildings", action="store_true", help="measure every building, not only those with a guessed height, for the report (the table still holds only the guessed)")
+    measure.set_defaults(run=cmd_lidar)
 
     commands.add_parser("info", help="print the world frame and areas").set_defaults(run=cmd_info)
     args = parser.parse_args(argv)

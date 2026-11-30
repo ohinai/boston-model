@@ -1,0 +1,28 @@
+# The Boston Common Parking Garage's entrance pavilions: the colour of their roofs.
+# Walls, roof shapes and heights are left as the data has them: no source the project may use gives the wall material, and the
+# one part with no height is for the lidar-measured heights to settle.
+
+["w24677925"]
+why = """Roof colour for the octagonal entrance pavilion (pyramidal roof, tagged in OpenStreetMap). In the MassGIS leaf-off aerial photograph of spring 2023 (15 cm; MassGIS) its roof facets read as light grey, #92958d in the shaded slopes up to #c5c8bf in the lit ones; the model drew a near-black flat roof. #9a9d96 is a light metal-roof grey chosen from those readings; it is a colour, not a measurement of the material."""
+at = [42.3548761, -71.0669252]
+set = { "roof:colour" = "#9a9d96" }
+
+["w240313359"]
+why = "Roof colour of the pyramidal part of the garage's Tremont Street entrance pavilion cluster: light grey in the MassGIS leaf-off aerial photograph of spring 2023 (facets #92958d to #c5c8bf). See w24677925."
+at = [42.3554945, -71.0639147]
+set = { "roof:colour" = "#9a9d96" }
+
+["w240313360"]
+why = "Roof colour of a gabled part of the garage's entrance pavilion cluster: light grey in the MassGIS leaf-off aerial photograph of spring 2023 (facets #92958d to #c5c8bf). See w24677925."
+at = [42.355456, -71.0638353]
+set = { "roof:colour" = "#9a9d96" }
+
+["w240313362"]
+why = "Roof colour of a gabled part of the garage's entrance pavilion cluster: light grey in the MassGIS leaf-off aerial photograph of spring 2023 (facets #92958d to #c5c8bf). See w24677925."
+at = [42.3554815, -71.0638879]
+set = { "roof:colour" = "#9a9d96" }
+
+["w240313363"]
+why = "Roof colour of the hipped part of the garage's entrance pavilion cluster: light grey in the MassGIS leaf-off aerial photograph of spring 2023 (facets #92958d to #c5c8bf). See w24677925."
+at = [42.3554815, -71.0638879]
+set = { "roof:colour" = "#9a9d96" }

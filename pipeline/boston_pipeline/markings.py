@@ -191,6 +191,9 @@ class Plan:
     colours: list[str] = field(default_factory=list)
     tree: STRtree | None = None
     counts: dict[str, int] = field(default_factory=lambda: defaultdict(int))  # marks drawn, by kind
+    path_polygons: list[Polygon] = field(default_factory=list)  # paint on bike paths (clipped to the path surface, see add_path_paint)
+    path_colours: list[str] = field(default_factory=list)
+    path_tree: STRtree | None = None
 
     def add(self, geom, colour: str, kind: str) -> None:
         pieces = [p for p in polygons_of(geom) if p.area >= MIN_PIECE]
@@ -217,8 +220,17 @@ class Plan:
                     colours.append(colour)
         self.polygons, self.colours = polygons, colours
 
+    def add_path(self, geom, colour: str, kind: str) -> None:
+        pieces = [p for p in polygons_of(geom) if p.area >= MIN_PIECE]
+        if pieces:
+            self.counts[kind] += 1
+        for polygon in pieces:
+            self.path_polygons.append(polygon)
+            self.path_colours.append(colour)
+
     def finish(self) -> Plan:
         self.tree = STRtree(self.polygons) if self.polygons else None
+        self.path_tree = STRtree(self.path_polygons) if self.path_polygons else None
         return self
 
 
@@ -575,14 +587,15 @@ def _strip(curve: LineString, width: float):
     return curve.buffer(width / 2, cap_style="flat", join_style="mitre", mitre_limit=2.0)
 
 
-def _dashes(curve: LineString) -> list[LineString]:
-    """Dashes of DASH metres with GAP between, the pattern centred on the stretch."""
-    period = DASH + GAP
-    count = int((curve.length + GAP) // period)
+def _dashes(curve: LineString, dash: float = None, gap: float = None) -> list[LineString]:
+    """Dashes of `dash` metres (DASH) with `gap` between (GAP), the pattern centred on the stretch."""
+    dash, gap = DASH if dash is None else dash, GAP if gap is None else gap
+    period = dash + gap
+    count = int((curve.length + gap) // period)
     if count < 1:
         return []
-    start = (curve.length - (count * period - GAP)) / 2
-    return [substring(curve, start + n * period, start + n * period + DASH) for n in range(count)]
+    start = (curve.length - (count * period - gap)) / 2
+    return [substring(curve, start + n * period, start + n * period + dash) for n in range(count)]
 
 
 def _road_lines(plan: Plan, way: Way, spans: list[tuple[float, float]]) -> None:
@@ -614,10 +627,47 @@ def _road_lines(plan: Plan, way: Way, spans: list[tuple[float, float]]) -> None:
                 plan.add(_strip(dash, LANE_LINE), WHITE, "lane line")
 
 
+# --- The centre line of a bike path ------------------------------------------------------------------------
+PATH_CENTRE_KINDS = {"cycleway", "path"}
+PATH_LINE = 0.10  # a dashed yellow centre line is 10 cm wide ...
+PATH_DASH, PATH_GAP = 1.0, 2.5  # ... 1 m of paint and 2.5 m of path (the dashes on the Charles River path in the MassGIS aerial photograph are 3.5 m apart)
+PATH_MIN_WIDTH = 2.0  # not on a path narrower than this: two bicycles could not pass
+
+
+def _path_span(way: Way) -> tuple[float, float]:
+    """The stretch of a way, in metres from its first node, that `lane_markings=yes` covers: all of it unless
+    `lane_markings:from` and `lane_markings:to` (this project's own tags, set by a fix) name a part."""
+    def metres(key: str, default: float) -> float:
+        try:
+            return min(max(float(way.tags[key]), 0.0), way.line.length)
+        except (KeyError, TypeError, ValueError):
+            return default
+
+    return metres("lane_markings:from", 0.0), metres("lane_markings:to", way.line.length)
+
+
+def _path_lines(plan: Plan, scene: Scene) -> None:
+    """A dashed yellow line down the middle of each bike path the data says is marked (US practice: yellow parts
+    opposing directions). Only `lane_markings=yes` on a cycleway or path starts one: the map does not say, and most
+    paths have none. Not on a bridge deck."""
+    for way in scene.ways:
+        if way.surface != "path" or way.kind not in PATH_CENTRE_KINDS or way.bridge or way.width < PATH_MIN_WIDTH:
+            continue
+        if str(way.tags.get("lane_markings", "")).lower() != "yes":
+            continue
+        low, high = _path_span(way)
+        piece = substring(way.line, low, high).simplify(0.05) if high - low >= MIN_RUN else None
+        if piece is None or piece.geom_type != "LineString":
+            continue
+        for dash in _dashes(piece, PATH_DASH, PATH_GAP):
+            plan.add_path(_strip(dash, PATH_LINE), YELLOW, "path centre line")
+
+
 # --- Putting it together ------------------------------------------------------------------------------------
 def plan(scene: Scene, roads) -> Plan:
     """All the paint in the scene. `roads` is a `PolygonIndex` of every carriageway polygon (see tiles.py)."""
     out = Plan()
+    _path_lines(out, scene)
     carriageways = [w for w in scene.ways if w.surface == "road" and w.kind not in NOT_JUNCTION and w.line.length > 0.5]
     if not carriageways:
         return out.finish()
@@ -682,3 +732,24 @@ def add_paint(builder: MeshBuilder, paint: Plan | None, tile_box: Polygon, road_
         for polygon in polygons_of(piece):
             if polygon.area >= MIN_PIECE:
                 add_flat(builder, polygon, z + lift, origin, _colours[colour])
+
+
+def add_path_paint(builder: MeshBuilder, paint: Plan | None, tile_box: Polygon, path_surface: list[Polygon], z: float, origin) -> None:
+    """The paint on bike paths in a tile, cut to the tile and to the path surface that is drawn in it, MARK_LIFT above z."""
+    if paint is None or paint.path_tree is None or not path_surface:
+        return
+    hits = sorted(int(i) for i in paint.path_tree.query(tile_box, predicate="intersects"))
+    if not hits:
+        return
+    surface = unary_union(path_surface)
+    shapely.prepare(surface)
+    for i in hits:
+        piece = paint.path_polygons[i].intersection(tile_box)
+        if not surface.contains(piece):
+            piece = piece.intersection(surface)
+        colour = paint.path_colours[i]
+        if colour not in _colours:
+            _colours[colour] = colour_bytes(colour)
+        for polygon in polygons_of(piece):
+            if polygon.area >= MIN_PIECE:
+                add_flat(builder, polygon, z + MARK_LIFT, origin, _colours[colour])

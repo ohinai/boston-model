@@ -24,6 +24,11 @@ BENCH_SLATS, BENCH_BACK_SLATS, BENCH_SLAT_GAP = 4, 4, 0.02  # wooden slats in th
 BENCH_ARM_TOP, BENCH_ARM_THICK = 0.59, 0.04  # an armrest's top (kept under 0.6 m: only the backrest stands above that) and thickness
 BENCH_LEG_V = 0.175  # a front leg's distance from the middle of the seat
 BENCH_POST_BASE_V, BENCH_POST_TOP_V = -0.19, -0.245  # a rear post's foot and its top, behind the middle of the seat: it leans back
+# The concrete pad a bench on lawn stands on (the Esplanade's benches, the Public Garden's; owner's photographs, 28 November 2026):
+# a slab flush with the ground, wider than the bench by BENCH_PAD_SIDE at each end, reaching BENCH_PAD_BEHIND behind the middle of
+# the seat and BENCH_PAD_AHEAD in front of it (room for the sitter's feet).
+BENCH_PAD_SIDE, BENCH_PAD_BEHIND, BENCH_PAD_AHEAD, BENCH_PAD_LIFT = 0.25, 0.45, 1.1, 0.015
+BENCH_PAD_COLOUR = "#aaa79e"
 
 LAMP_POST_HEIGHT, LAMP_POST_RANGE = 4.9, (2.5, 14.0)
 # The park lamp: a slim black cast-iron post on a flared foot, a collar, an opal globe and a small cap.
@@ -318,6 +323,7 @@ class _Opts:
     shade: float  # small per-object lightness variation
     tags: dict | None = None  # the object's own tags, where a shape reads more than the fields above (see monuments.py)
     seed: int = 0  # the same number the shade came from: what varies between two statues' poses
+    pad: bool = False  # a bench stands on a concrete pad (the caller says so: it stands on lawn)
 
     def paint(self, default: str) -> np.ndarray:
         """The object's main material: the stated colour exactly, else the default with variation."""
@@ -349,6 +355,9 @@ def _bench(p, x, y, d, o: _Opts) -> None:
         cuboid(p, wood, W, -half, half, v0, v0 + slat, BENCH_SEAT_TOP, BENCH_SEAT_TOP, "t")
     cuboid(p, iron, W, -half, half, -deep, deep, BENCH_SEAT_TOP - 0.004, BENCH_SEAT_TOP - 0.004, "t")
     backless = o.variant == "backless"
+    if o.pad:  # a slab in the bench's own frame, so it turns with the bench
+        u, v0, v1 = half + BENCH_PAD_SIDE, -BENCH_PAD_BEHIND, BENCH_PAD_AHEAD
+        face(p, colour_bytes(BENCH_PAD_COLOUR, o.shade), [W(a, b, BENCH_PAD_LIFT) for a, b in ((-u, v0), (u, v0), (u, v1), (-u, v1))], (0, 0, 1))
     # The ends stand flush with the bench's ends. `lean` is how far a rear post leans back with each metre of height.
     post_u, post_half = half - 0.025, 0.0198
     lean = (BENCH_POST_TOP_V - BENCH_POST_BASE_V) / BENCH_BACK_TO
@@ -489,6 +498,8 @@ def _column(p, x, y, d, o: _Opts) -> None:
     if o.variant == "flag":  # a memorial that is a flagpole (a granite column carrying the pole and its flag)
         return monuments.flag_memorial(p, x, y, d, o, o.tall(FLAGPOLE_HEIGHT, 3.0, 60.0))
     top = o.tall(COLUMN_HEIGHT, 1.5)
+    if top >= monuments.GRAND_COLUMN_MIN_HEIGHT:  # a tall memorial column: base, pedestal with figures, banded shaft (monuments.py)
+        return monuments.grand_column(p, x, y, d, o, top)
     r = max(top / 22, COLUMN_MIN_RADIUS)
     step, cap = min(0.18, 0.04 * top), min(0.25, 0.06 * top)
     stone = o.paint(MONUMENT_STONE)
@@ -676,6 +687,8 @@ def _monument(p, x, y, d, o: _Opts) -> None:
 
 
 def _fountain(p, x, y, d, o: _Opts) -> None:
+    if monuments.is_tiered_fountain(o.tags):  # `fountain=tiered`: pool, pedestal, two basins, finial (monuments.py)
+        return monuments.tiered_fountain(p, x, y, d, o, o.paint(FOUNTAIN_STONE), o.figure())
     diameter = min(max(o.size if o.size is not None else FOUNTAIN_DIAMETER, FOUNTAIN_DIAMETER_RANGE[0]), FOUNTAIN_DIAMETER_RANGE[1])
     radius = diameter / 2
     wall = min(FOUNTAIN_WALL, radius / 8)
@@ -740,12 +753,14 @@ def add_object(
     base: float = 0.0,
     figures: MeshBuilder | None = None,
     tags: dict | None = None,
+    pad: bool = False,
 ) -> None:
     """Add one piece of furniture at (x, y) (tile-relative metres) facing `direction`
     (degrees clockwise from north). Dimensions are in metres; None means the default.
     `base` is the height it stands at: 0 for the ground, more on a bridge pier. `figures` is the builder of the
     smooth-shaded `figures` layer, where a hand-made statue goes (with it left out, into `builder`). `tags` are the
-    object's own tags, which a landmark's shape reads for what the fields above do not say (monuments.py)."""
+    object's own tags, which a landmark's shape reads for what the fields above do not say (monuments.py). `pad` puts a
+    bench on a concrete slab (the caller decides: the bench stands on lawn)."""
     shape = _KINDS.get(kind)
     if shape is None:
         from . import streetfurniture  # signals, stop signs, post boxes, racks, bus stops; it imports this module, so not at the top
@@ -759,5 +774,5 @@ def add_object(
         raise ValueError(f"unknown furniture kind {kind!r}; expected one of {', '.join(KINDS)}")
     shade = 1.0 + (np.random.default_rng(seed & 0xFFFFFFFF).random() - 0.5) * 0.08  # +-4%
     parts = _Parts()
-    shape(parts, x, y, direction, _Opts(height, size, colour, material, variant, shade, tags, seed & 0xFFFFFFFF))
+    shape(parts, x, y, direction, _Opts(height, size, colour, material, variant, shade, tags, seed & 0xFFFFFFFF, pad))
     parts.flush(builder, feature, base, figures)

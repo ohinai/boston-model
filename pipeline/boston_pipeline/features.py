@@ -36,6 +36,8 @@ FALLBACK_HEIGHT = 12.0
 HEIGHT_FROM_TOWN = "Town of Brookline building footprints"
 # The same for a `height` from the City of Boston's building survey, the roof-break parts (cityheights.py): "city".
 HEIGHT_FROM_CITY = "City of Boston building roof breaks (2010 survey)"
+# A `height` measured from the USGS lidar point cloud of 2021 (lidar.py), on a tree or a building: such a building's height_source is "lidar".
+HEIGHT_FROM_LIDAR = "USGS lidar 2021"
 # A building tagged `amenity=shelter` (a bus shelter, a sun or weather shelter, a picnic gazebo; 15 in the pilot, 7 to 85 m²)
 # with no height is a small structure, not a 12 m block.
 SHELTER_HEIGHT = 3.0
@@ -224,7 +226,7 @@ class Building:
     polygon: Polygon
     height: float
     min_height: float
-    height_source: str  # "height", "levels", "default", "override", "town" (the Town of Brookline's footprints) or "city" (the City of Boston's survey)
+    height_source: str  # "height", "levels", "default", "override", "town" (the Town of Brookline's footprints), "city" (the City of Boston's survey) or "lidar" (a roof measured from the 2021 lidar)
     wall_colour: str
     roof_colour: str
     tags: dict
@@ -243,6 +245,8 @@ class Building:
     absorbed_by: str | None = None
     # Where a model replaces the outline, the part of the outline the models do not cover (a wing the survey missed), drawn as a block.
     remainder: object = None
+    # False where the map says the building is no place for a shop (see `shopless`): its walls carry no shop fronts.
+    shops: bool = True
 
 
 @dataclass
@@ -377,6 +381,8 @@ def building_height(tags: dict) -> tuple[float, float, str]:
         source = "town"
     elif source == "height" and tags.get("height:source") == HEIGHT_FROM_CITY:
         source = "city"
+    elif source == "height" and tags.get("height:source") == HEIGHT_FROM_LIDAR:
+        source = "lidar"
     base = parse_length(tags.get("min_height"))
     if base is None:
         min_level = parse_number(tags.get("building:min_level"))
@@ -699,6 +705,58 @@ def _poi_kind(tags: dict) -> str | None:
     return None
 
 
+# The facade shader gives the ground floor of some brick walls a shop front, by chance (web/src/facade.ts). A building the map
+# says is a seat of government, a church, a school, a hospital or the like has none: its walls are marked the way the upper
+# part of a building on a podium is (mesh.facade_u), which also leaves off the base course. A building mapped in parts takes
+# this from its outline. Where the shops really are (a `shop` node in a house) is not read yet.
+SHOPLESS_BUILDINGS = {
+    "government", "civic", "public", "church", "cathedral", "chapel", "temple", "synagogue", "mosque", "monastery", "school",
+    "university", "college", "kindergarten", "hospital", "fire_station", "courthouse", "museum",
+}
+SHOPLESS_AMENITIES = {
+    "place_of_worship", "townhall", "courthouse", "school", "university", "college", "kindergarten", "library", "fire_station",
+    "police", "hospital",
+}
+
+
+# The facade shader draws one row of windows per storey, and a storey is 3.5 m (mesh.FLOOR_HEIGHT) unless the map counts the
+# building's storeys: then a storey is the wall's height over `building:levels` (less `building:min_level` for a part that
+# starts above the ground), so a front of three tall storeys shows three rows and a five-storey house of 15 m five. A count
+# that does not fit the wall is not used: a storey under 2.5 m (a basement counted), over 8 m (a hall, a mistake), or over
+# 5 m in a building of more than four storeys (only a hall, a church or a monumental front has storeys taller than that;
+# on a tower it means the count is of some other part: in the pilot 51 buildings, with counts a third of their height's).
+# The project's own tag `facade:storeys`, set through a fix, states the rows of windows directly. It is for a building whose
+# `building:levels` is wrong or absent but whose height should stay what it is: a fix that sets `building:levels` restates
+# the height (the building then stands at that many storeys and no 3D model replaces it), and this does not.
+STOREY_RANGE = (2.5, 8.0)
+STOREY_TALL = (4, 5.0)  # more than this many storeys: none taller than this
+STOREYS_TAG = "facade:storeys"
+
+
+def storey_height(tags: dict, rise: float) -> float | None:
+    """The height of one storey of a wall `rise` metres tall, where the map's count of storeys fits it (see STOREY_RANGE); else None."""
+    levels = parse_number(tags.get(STOREYS_TAG))
+    if levels is None:
+        levels = parse_number(tags.get("building:levels"))
+        if levels is None:
+            return None
+        levels -= parse_number(tags.get("building:min_level")) or 0.0
+    if levels < 1 or rise <= 0:
+        return None
+    storey = rise / levels
+    highest = STOREY_RANGE[1] if levels <= STOREY_TALL[0] else STOREY_TALL[1]
+    return storey if STOREY_RANGE[0] <= storey <= highest else None
+
+
+def shopless(tags: dict) -> bool:
+    """Whether the tags say a building is no place for a shop front (see SHOPLESS_BUILDINGS)."""
+    return (
+        str(tags.get("building", "")).strip().lower() in SHOPLESS_BUILDINGS
+        or str(tags.get("amenity", "")).strip().lower() in SHOPLESS_AMENITIES
+        or bool(tags.get("government"))
+    )
+
+
 def _add_building(scene: Scene, ident: str, tags: dict, polygons: list[Polygon], patched: set) -> None:
     if tags.get("building") == "no" or tags.get("location") == "underground":
         return
@@ -709,7 +767,7 @@ def _add_building(scene: Scene, ident: str, tags: dict, polygons: list[Polygon],
     for polygon in polygons:
         if polygon.area >= 2.0:
             scene.buildings.append(
-                Building(ident, polygon, height, base, source, wall, roof, tags, part="building:part" in tags, roof=roof_tags(tags))
+                Building(ident, polygon, height, base, source, wall, roof, tags, part="building:part" in tags, roof=roof_tags(tags), shops=not shopless(tags))
             )
 
 
@@ -891,6 +949,7 @@ def _drop_outlines_with_parts(scene: Scene) -> None:
                 for index in inside:
                     parts[index].part_of = building.id
                     parts[index].part_of_name = building.tags.get("name")
+                    parts[index].shops = parts[index].shops and building.shops
                 continue
         kept.append(building)
     scene.buildings = kept

@@ -1,0 +1,61 @@
+# Boston Common: path and paved-area surfaces corrected from the MassGIS aerial photographs (spring 2023 and 2025). See why on each entry.
+
+["w97830858"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354348, -71.065463]
+set = { surface = "brick" }
+
+["w862911401"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354707, -71.065181]
+set = { surface = "brick" }
+
+["w1115824686"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354494, -71.065972]
+set = { surface = "brick" }
+
+["w23883095"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.353980, -71.065575]
+set = { surface = "brick" }
+
+["w23786736"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354349, -71.065512]
+set = { surface = "brick" }
+
+["w97830844"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354233, -71.065852]
+set = { surface = "brick" }
+
+["w862911402"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354366, -71.065293]
+set = { surface = "brick" }
+
+["w23786762"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354538, -71.065619]
+set = { surface = "brick" }
+
+["w862911403"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354213, -71.065282]
+set = { surface = "brick" }
+
+["w448434103"]
+why = "The path round the Soldiers and Sailors Monument on Flagstaff Hill (the ring and its spokes) is brick, not paving stones: in the MassGIS 15 cm leaf-off aerial photographs of spring 2023 and spring 2025 (credit MassGIS) it is the same red-brown as the Parkman Bandstand's plaza, which the map already calls brick (median colour red minus blue +25 to +30 along the centre line in 2023 and +20 to +25 in 2025; asphalt paths of the Common read +5 to +13), and the whole length of the way is that colour. Measured by sampling the photographs along the way."
+at = [42.354331, -71.065524]
+set = { surface = "brick" }
+
+["w1288168761"]
+why = "The Boylston Street edge of the Common: the triangle and strip of paving here are red-brown brick in the MassGIS 15 cm aerial photographs (spring 2025, credit MassGIS; also 2021 for the triangle and the 2023 photograph), like the Common's other brick; the map has no surface for the triangle and calls the strip paving stones."
+at = [42.352663, -71.067417]
+set = { surface = "brick" }
+
+["w1288168762"]
+why = "The Boylston Street edge of the Common: the triangle and strip of paving here are red-brown brick in the MassGIS 15 cm aerial photographs (spring 2025, credit MassGIS; also 2021 for the triangle and the 2023 photograph), like the Common's other brick; the map has no surface for the triangle and calls the strip paving stones."
+at = [42.352477, -71.068146]
+set = { surface = "brick" }

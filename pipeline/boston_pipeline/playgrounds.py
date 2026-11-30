@@ -40,7 +40,7 @@ from shapely.ops import polylabel, unary_union
 from shapely.strtree import STRtree
 
 from .features import Object, Scene, parse_length, parse_number, polygons_of
-from .furniture import _frame, _Opts, _Parts, _square_rot, box, cuboid, disc, face, limb, prism, pyramid
+from .furniture import _frame, _Opts, _Parts, _square_rot, annulus, box, cuboid, disc, face, limb, prism, pyramid
 from .mesh import colour_bytes
 from .pavilions import add_pavilion
 
@@ -427,17 +427,223 @@ def _pavilion(body, roof, x, y, sides: int, radius: float, rot: float, style: di
     prism(roof, colour, x, y, eave + rise, eave + rise + FINIAL, 0.07, 0.03, sides=4, rot=45.0)
 
 
+# --- A classical bandstand: a domed colonnade on a stone podium --------------------
+# A mapped bandstand is classical (a ring of columns carrying an entablature and a dome, on a round stone podium) when
+# its data says so: `bandstand=classical`, the project's own tag set through a fix, or `building=temple`, which is how
+# OpenStreetMap tags a classical colonnade (the Parkman Bandstand is mapped that way). The footprint is the podium (its
+# equal-area circle), `height` the top of the dome, `direction` the side the stair is on (degrees clockwise from north;
+# without one, the side of the nearest path). The proportions are the Parkman Bandstand's, measured in the USGS lidar of
+# 2021 (docs/DATA_SOURCES.md) and kept as shares so that another one scales: a podium 1.93 m high and 10.4 m across
+# under a dome 9.86 m high, the columns on a ring of 4.7 m, the cornice over the podium's edge, the dome springing at
+# 7.6 m; and one stair, a landing 3 m wide standing 2.2 m out from the podium with a flight down along the podium to
+# either side. What the lidar cannot show is the standard of the kind: the columns' number (one every 2.4 m, which gives
+# the 12 the MassGIS aerial of 2023 shows) and their mouldings. About 1,100 triangles.
+CLASSICAL = dict(
+    floor=0.196,  # the podium's top above the ground, of the total height
+    colonnade=0.905,  # the columns' ring, of the podium's radius
+    entablature=0.26,  # of the colonnade's radius
+    dome=0.46,  # the dome's rise, of its base radius (the colonnade's ring and a little)
+    finial=0.15,  # a small cap: the lidar shows a dome with a flat crown, no spire
+    riser=0.18,  # the tallest step a walker is asked to climb
+    landing=(0.29, 1.25, 1.42),  # the landing's half width, its front edge and the front of the block before it, of the podium's radius
+    flight=0.87,  # where the flights reach the ground: this far to either side of the stair's axis, of the podium's radius
+    stone="#b3aea3", column="#e7e3d8", entab="#ddd9ce", dome_colour="#cfcdc4",
+)
+
+
+def classical(tags: dict) -> bool:
+    """Whether a bandstand's tags say it is a classical colonnade (see CLASSICAL): `bandstand=classical` or `building=temple`."""
+    if tags.get("leisure") != "bandstand":
+        return False
+    return str(tags.get("bandstand", "")).strip().lower() == "classical" or str(tags.get("building", "")).strip().lower() == "temple"
+
+
+def _band(p, colour, x, y, z0, z1, r_out, r_in, sides, rot) -> None:
+    """A ring of stone between two radii: its outside, its inside (facing the axis), its top and its underside."""
+    prism(p, colour, x, y, z0, z1, r_out, sides=sides, rot=rot)
+    prism(p, colour, x, y, z0, z1, r_in, sides=sides, rot=rot, inward=True)
+    annulus(p, colour, x, y, z1, r_out, r_in, sides, rot)
+    at = lambda r, k: (x + r * math.cos(math.radians(rot) + 2 * math.pi * k / sides), y + r * math.sin(math.radians(rot) + 2 * math.pi * k / sides), z0)  # noqa: E731
+    for k in range(sides):  # the underside, facing down
+        face(p, colour, [at(r_out, k), at(r_out, k + 1), at(r_in, k + 1), at(r_in, k)], (0, 0, -1))
+
+
+def classical_steps(total: float) -> tuple[float, int, float]:
+    """(the podium's height, the number of risers from the ground to it, one riser's height) for a classical bandstand `total` high."""
+    floor = CLASSICAL["floor"] * total
+    risers = max(4, math.ceil(floor / CLASSICAL["riser"]))
+    return floor, risers, floor / risers
+
+
+def classical_bandstand(body, roof, x: float, y: float, radius: float, steps_toward: float, total: float, tint: dict | None = None) -> None:
+    """A round stone podium with one stair, a ring of columns, an entablature and a low dome, centred on (x, y) in tile metres.
+    `radius` is the podium's, `steps_toward` the compass heading of the side the stair is on, `total` the height of the dome's top.
+    The podium, stair, columns and entablature go in `body` (building_walls), the dome in `roof`. The podium is a wall taller
+    than a walker: the way up is the stair, a landing two steps under the platform with a flight down along the podium to
+    either side (every riser under 0.2 m), and in between two columns, which are solid; the entablature is above head height."""
+    c = {**CLASSICAL, **(tint or {})}
+    sides = 24
+    stone, column, entab, dome = c["stone"], c["column"], c["entab"], c["dome_colour"]
+    floor, risers, step = classical_steps(total)
+    ring = c["colonnade"] * radius
+    n = max(8, min(16, round(2 * math.pi * ring / 2.4) // 2 * 2))  # an even number of columns, about 2.4 m apart
+    heading = math.atan2(math.cos(math.radians(steps_toward)), math.sin(math.radians(steps_toward)))  # from east, counter-clockwise
+    rot = math.degrees(heading)  # a corner of the podium's polygon on the stair's axis
+    # The podium: a base course, the drum and a projecting cap, whose top is the platform.
+    prism(body, colour_bytes(stone, 0.88), x, y, 0.0, 0.3, radius + 0.1, sides=sides, rot=rot, top=True)
+    prism(body, colour_bytes(stone, 0.96), x, y, 0.3, floor - 0.16, radius, sides=sides, rot=rot)
+    prism(body, colour_bytes(stone, 1.03), x, y, floor - 0.16, floor, radius + 0.06, sides=sides, rot=rot, top=True, bottom=True)
+
+    # The stair, in its own axes: `along` out from the centre toward the stair, `across` to the right of that.
+    ux, uy = math.sin(math.radians(steps_toward)), math.cos(math.radians(steps_toward))
+
+    def block(colour, a0, a1, c0, c1, z1):  # a solid block standing on the ground
+        a, b = (a0 + a1) / 2, (c0 + c1) / 2
+        box(body, colour, x + a * ux + b * uy, y + a * uy - b * ux, 0.0, z1, abs(c1 - c0), abs(a1 - a0), steps_toward)
+
+    half, front, nose = (share * radius for share in c["landing"])
+    landing = floor - 2 * step
+    block(colour_bytes(stone, 1.0), 0.9 * radius, radius + 0.32, -half, half, floor - step)  # the step between the landing and the platform
+    block(colour_bytes(stone, 0.97), 0.9 * radius, front, -half, half, landing)
+    block(colour_bytes(stone, 0.9), front, nose, -half, half, landing + 0.3)  # the block that closes the landing's front
+    treads = risers - 3  # between the landing and the ground, on each side
+    reach = c["flight"] * radius
+    tread = (reach - half) / max(treads, 1)
+    cheek = front - 0.3  # the flights run between the podium and a low wall that steps down with them
+    for side in (-1, 1):
+        for k in range(1, treads + 1):
+            inner, outer = half + (k - 1) * tread, half + k * tread
+            tuck = math.sqrt(max(radius * radius - outer * outer, 0.0)) - 0.05  # in under the podium's curve
+            top = landing - k * step
+            block(colour_bytes(stone, 0.99 - 0.012 * k), tuck, cheek, side * inner, side * outer, top)
+            block(colour_bytes(stone, 0.9), cheek, front, side * inner, side * outer, top + 0.25)
+
+    # The columns: a plinth, a tapering shaft, a flared capital and a square abacus.
+    rc = max(0.17, 0.062 * ring)
+    dome_r = ring + 0.1
+    rise = c["dome"] * dome_r
+    z3 = total - c["finial"] - rise * math.sin(math.radians(78))  # the entablature's top, where the dome springs
+    z_top = max(z3 - c["entablature"] * ring, floor + 2.4)
+    z3 = max(z3, z_top + 0.5)
+    for k in range(n):  # a bay between two columns, not a column, faces the stair
+        angle = heading + 2 * math.pi * (k + 0.5) / n
+        cx, cy = x + ring * math.cos(angle), y + ring * math.sin(angle)
+        yaw_k = math.degrees(math.atan2(math.cos(angle), math.sin(angle)))
+        box(body, colour_bytes(column, 0.94), cx, cy, floor, floor + 0.25, 2.5 * rc, 2.5 * rc, yaw_k)
+        prism(body, colour_bytes(column), cx, cy, floor + 0.25, z_top - 0.32, rc, 0.84 * rc, 10, rot=math.degrees(angle))
+        prism(body, colour_bytes(column, 1.03), cx, cy, z_top - 0.32, z_top - 0.12, 0.84 * rc, 1.35 * rc, 10, rot=math.degrees(angle))
+        box(body, colour_bytes(column, 1.05), cx, cy, z_top - 0.12, z_top, 2.9 * rc, 2.9 * rc, yaw_k)
+    # The entablature: architrave, a frieze and a projecting cornice, each a ring over the columns.
+    r_in = ring - 1.6 * rc
+    z1, z2 = z_top + 0.42 * (z3 - z_top), z_top + 0.78 * (z3 - z_top)
+    _band(body, colour_bytes(entab, 0.97), x, y, z_top, z1, ring + 1.5 * rc, r_in, sides, rot)
+    _band(body, colour_bytes(entab, 0.92), x, y, z1, z2, ring + 1.25 * rc, r_in, sides, rot)
+    outer = ring + 1.5 * rc + 0.28
+    _band(body, colour_bytes(entab, 1.06), x, y, z2, z3, outer, r_in, sides, rot)
+    # The dome: stacked rings on an ellipse's profile from just outside the columns' ring, then a small cap.
+    prev_r, prev_z = dome_r, z3
+    for k in range(1, 7):
+        theta = math.radians(78 * k / 6)
+        r_k, z_k = dome_r * math.cos(theta), z3 + rise * math.sin(theta)
+        prism(roof, colour_bytes(dome, 0.96 + 0.02 * k), x, y, prev_z, z_k, prev_r, r_k, sides=sides, rot=rot)
+        prev_r, prev_z = r_k, z_k
+    disc(roof, colour_bytes(dome, 1.1), x, y, prev_z, prev_r, sides, rot)
+    disc(body, colour_bytes(entab, 0.9), x, y, z3 - 0.02, outer, sides, rot, up=False)  # the ceiling seen from the platform
+    cap = max(total - prev_z, 0.05)
+    prism(roof, colour_bytes(entab), x, y, prev_z, prev_z + 0.55 * cap, 0.6 * prev_r, 0.5 * prev_r, 12, rot=rot, top=True)
+    pyramid(roof, colour_bytes(dome, 1.08), x, y, prev_z + 0.55 * cap, prev_z + cap, 0.5 * prev_r, 12, rot)
+
+
+# --- A carousel: a low round pavilion under a striped conical canopy ---------------
+# `attraction=carousel` (OpenStreetMap's tag) on a mapped building of 8 to 150 m2. The data gives the outline and the kind;
+# the eave, the canopy's pitch, its stripes and the posts are what a carousel pavilion of the kind has, not measured.
+# `height` in the data is the height to the finial's tip; without one a carousel is 5.9 m for a 60 m2 outline. About 190 triangles.
+CAROUSEL = dict(eave=3.4, rise=0.4, finial=0.55, floor=0.2, posts=12, stripes=("#b5302a", "#ece8dc"), post="#e9e6dc", base="#8f8a80", drum="#c9b27a")
+
+
+def carousel(body, roof, x: float, y: float, radius: float, total: float | None = None) -> None:
+    """A round carousel pavilion centred on (x, y): a low platform (two steps of 0.1 m, so a walker steps onto it), a ring of posts
+    with a beam and a scalloped valance of alternating stripes, a central drum, and a conical canopy of the same stripes with a
+    finial. `radius` is the posts' ring, `total` the height to the finial's tip."""
+    c = CAROUSEL
+    sides = c["posts"]
+    span = radius + 0.55
+    rise = max(0.9, c["rise"] * span)
+    eave = c["eave"] if total is None else max(total - rise - c["finial"], 2.4)
+    prism(body, colour_bytes(c["base"], 0.9), x, y, 0.0, 0.1, radius + 0.9, sides=24, top=True)
+    prism(body, colour_bytes(c["base"]), x, y, 0.1, c["floor"], radius + 0.4, sides=24, top=True)
+    posts = [(x + (radius - 0.2) * math.cos(2 * math.pi * k / sides), y + (radius - 0.2) * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
+    for px, py in posts:
+        prism(body, colour_bytes(c["post"]), px, py, c["floor"], eave - 0.3, 0.07, sides=6)
+    prism(body, colour_bytes(c["drum"]), x, y, c["floor"], eave - 0.05, 0.16 * radius, sides=12, top=True)  # the machine in the middle
+    _band(body, colour_bytes(c["post"], 0.95), x, y, eave - 0.3, eave - 0.1, radius + 0.05, radius - 0.4, 24, 0.0)
+    a, b = (colour_bytes(s) for s in c["stripes"])
+    ring = lambda r, z, k: (x + r * math.cos(2 * math.pi * k / sides), y + r * math.sin(2 * math.pi * k / sides), z)  # noqa: E731
+    for k in range(sides):
+        paint = a if k % 2 == 0 else b
+        face(roof, paint, [ring(span, eave - 0.2, k), ring(span, eave - 0.2, k + 1), ring(span, eave, k + 1), ring(span, eave, k)], (math.cos(2 * math.pi * (k + 0.5) / sides), math.sin(2 * math.pi * (k + 0.5) / sides), 0.0))  # the valance
+        face(roof, paint, [ring(span, eave, k), ring(span, eave, k + 1), (x, y, eave + rise)], (math.cos(2 * math.pi * (k + 0.5) / sides), math.sin(2 * math.pi * (k + 0.5) / sides), 0.6))
+    disc(roof, colour_bytes(c["post"], 0.85), x, y, eave - 0.1, span, sides, 0.0, up=False)  # the ceiling
+    prism(roof, colour_bytes(c["drum"], 1.05), x, y, eave + rise, eave + rise + c["finial"], 0.08, 0.03, sides=6, top=True)
+
+
+# --- Bleachers standing alone: a few rows of seats on a frame -----------------------
+# A `leisure=bleachers` building that is not part of a stadium (stadium.py draws those) is a small stand of rows rising from
+# the front, which faces the nearest pitch within BLEACHER_REACH, else the nearest path or road, else the long side's normal.
+BLEACHER_ROW, BLEACHER_RISE, BLEACHER_MAX_ROWS, BLEACHER_REACH = 0.8, 0.4, 6, 80.0
+BLEACHERS = dict(seat="#aeb4b8", plank="#c3c8cb", frame="#5d6368")
+
+
+def bleachers(body, rectangle, origin, front: float, total: float | None = None) -> None:
+    """Rows of aluminium seat boards on a stepped frame over the minimum rotated `rectangle` of a footprint (tile metres, given the
+    `origin` it is relative to), the front row on the side `front` (a compass heading) points to, the back row 0.4 m higher at
+    each step, with a guard rail along the back. `total` limits the height of the top row. A walker steps from row to row."""
+    corners = np.asarray(rectangle.exterior.coords)[:4] - origin
+    edges = [corners[(i + 1) % 4] - corners[i] for i in range(4)]
+    lengths = [float(np.hypot(*e)) for e in edges]
+    first = 0 if lengths[0] >= lengths[1] else 1
+    long_side, short_side = max(lengths[:2]), min(lengths[:2])
+    u = edges[first] / lengths[first]  # along the rows
+    v = np.array([-u[1], u[0]])  # across them
+    want = np.array([math.sin(math.radians(front)), math.cos(math.radians(front))])
+    if v @ want < 0:
+        v = -v  # v points to the front of the stand
+    centre = corners.mean(axis=0)
+    rows = max(2, min(BLEACHER_MAX_ROWS, round(short_side / BLEACHER_ROW)))
+    depth = short_side / rows
+    rise = BLEACHER_RISE if total is None else min(BLEACHER_RISE, max(total, 0.8) / rows)
+    yaw = math.degrees(math.atan2(v[0], v[1]))  # a box's depth runs along its front: v, so its width is along u
+    colour, plank, frame = (colour_bytes(BLEACHERS[k]) for k in ("seat", "plank", "frame"))
+    for i in range(rows):  # i = 0 is the back row, the highest
+        offset = short_side / 2 - depth * (i + 0.5)  # from the centre toward the back, which is -v
+        place = centre - v * offset
+        top = rise * (rows - i)
+        box(body, frame, place[0], place[1], 0.0, top - 0.06, long_side - 0.1, depth - 0.1, yaw)
+        box(body, plank, place[0], place[1], top - 0.06, top, long_side, depth, yaw)
+    back = centre - v * (short_side / 2 - 0.1)
+    top = rise * rows
+    posts = max(2, math.ceil(long_side / 2.5) + 1)
+    for k in range(posts):
+        at = back + u * (long_side * (k / (posts - 1) - 0.5) * 0.98)
+        prism(body, frame, at[0], at[1], top, top + 0.9, 0.025, sides=4)
+    box(body, frame, back[0], back[1], top + 0.86, top + 0.9, long_side, 0.04, yaw)
+
+
 def _isoperimetric(polygon: Polygon) -> float:
     return 4 * math.pi * polygon.area / max(polygon.length**2, 1e-9)
 
 
 def open_structure(building) -> str | None:
-    """"bandstand" or "gazebo" when this mapped building is an open bandstand or gazebo (see OPEN_AREA), else None."""
+    """"bandstand", "gazebo", "carousel" or "bleachers" when this mapped building is that open structure (see OPEN_AREA), else None."""
     tags, area = building.tags, building.polygon.area
     if building.part or not (OPEN_AREA[0] <= area <= OPEN_AREA[1]):
         return None
     if tags.get("leisure") == "bandstand":
         return "bandstand"
+    if tags.get("attraction") == "carousel":
+        return "carousel"
+    if tags.get("leisure") == "bleachers" and not tags.get("stand"):  # one stadium.py has not made a stand of
+        return "bleachers"
     if tags.get("amenity") == "shelter" and str(tags.get("shelter_type", "")).strip().lower() in ("gazebo", "pavilion"):
         return "gazebo"
     return None
@@ -459,6 +665,22 @@ def _toward_way(ctx, point) -> float | None:
     return math.degrees(math.atan2(foot.x - point.x, foot.y - point.y)) % 360 if foot.distance(point) > 0.5 else None
 
 
+def _bleachers_front(ctx, polygon: Polygon) -> float:
+    """The heading from a lone stand of bleachers to the nearest pitch within BLEACHER_REACH (the way the seats face), else to
+    the nearest path or road (see `_toward_way`), else north."""
+    centre = polygon.centroid
+    best = None
+    for area in ctx.scene.areas["green"]:
+        if area.tags.get("leisure") == "pitch" and (gap := area.polygon.distance(polygon)) <= BLEACHER_REACH and (best is None or gap < best[0]):
+            best = (gap, area.polygon)
+    if best is not None:
+        target = best[1].representative_point() if best[1].contains(centre) else best[1].boundary.interpolate(best[1].boundary.project(centre))
+        if target.distance(centre) > 0.5:
+            return math.degrees(math.atan2(target.x - centre.x, target.y - centre.y)) % 360
+    toward = _toward_way(ctx, Point(centre.x, centre.y))
+    return toward if toward is not None else 0.0
+
+
 def add_open_structure(ctx, walls, roofs, building, origin, feature: int) -> bool:
     """Draw a bandstand or gazebo building as an open structure (see the module docstring) into the tile's `walls` and `roofs`;
     False if it is not one (the caller then draws it as a building). A round footprint gets posts, a half wall and a conical roof;
@@ -467,6 +689,33 @@ def add_open_structure(ctx, walls, roofs, building, origin, feature: int) -> boo
     kind = open_structure(building)
     if kind is None:
         return False
+    stated = building.height if building.height_source in ("height", "levels", "override") else None
+    if kind == "carousel":  # a round pavilion under a striped canopy, whatever shape the outline was mapped in
+        centre = building.polygon.centroid
+        radius = min(max(math.sqrt(building.polygon.area / math.pi), 1.5), 10.0)
+        body, roof = _Parts(), _Parts()
+        carousel(body, roof, centre.x - origin[0], centre.y - origin[1], radius, stated)
+        body.flush(walls, feature)
+        roof.flush(roofs, feature)
+        return True
+    if kind == "bleachers":  # rows of seats rising away from the nearest pitch
+        body = _Parts()
+        bleachers(body, building.polygon.minimum_rotated_rectangle, origin, _bleachers_front(ctx, building.polygon), stated)
+        body.flush(walls, feature)
+        return True
+    if kind == "bandstand" and classical(building.tags):  # a domed colonnade on a stone base, however the footprint is mapped
+        centre = building.polygon.centroid
+        radius = min(max(math.sqrt(building.polygon.area / math.pi), 2.0), 12.0)
+        toward = parse_number(building.tags.get("direction"))  # the side the stair is on, where the data says
+        if toward is None:
+            toward = _toward_way(ctx, Point(centre.x, centre.y))
+        colour = building.tags.get("colour") or building.tags.get("building:colour")
+        tint = {"column": colour} if colour and str(colour).startswith("#") else {}
+        body, roof = _Parts(), _Parts()
+        classical_bandstand(body, roof, centre.x - origin[0], centre.y - origin[1], radius, toward if toward is not None else 180.0, stated if stated is not None else 9.0, tint)
+        body.flush(walls, feature)
+        roof.flush(roofs, feature)
+        return True
     if _isoperimetric(building.polygon) < ROUND_LIMIT:  # a rectangular roof on posts, as pavilions.py draws a pavilion
         add_pavilion(walls, roofs, building, origin, feature)
         return True

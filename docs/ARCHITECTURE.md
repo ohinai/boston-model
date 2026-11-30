@@ -176,9 +176,12 @@ of the whole feature, and `rings`, the outlines of the part inside this tile.
 A client uses them to say which park someone is standing in.
 `height_source` is `height` (a measured height tag), `levels` (storey count),
 `default` (a guess by building type), `override` or `town` (a height from the Town
-of Brookline's footprints) or `city` (the City of Boston's survey). A building drawn from the City of Boston's
+of Brookline's footprints), `city` (the City of Boston's survey) or `lidar` (a roof measured from the USGS lidar point cloud of
+2021, from `measured/building_heights.csv`; a tree whose height was measured the same way has `height:source` "USGS lidar 2021" in the
+source data and is drawn at that height). A building drawn from the City of Boston's
 3D model has `model`, the city's model id; one the model of another building covers has `absorbed_by`, that building's id,
-and is not drawn as an outline (only as a block, for any part of it the model leaves uncovered). This file is where
+and is not drawn as an outline (only as a block, for any part of it the model leaves uncovered). The parts of a building mapped
+in parts share its model: each has `model` and is drawn from the faces of the model over it. This file is where
 simulation will hang: signals, shop fronts and transit stops are positions and
 facts here long before they are models.
 

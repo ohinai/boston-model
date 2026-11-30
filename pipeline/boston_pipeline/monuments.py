@@ -10,6 +10,8 @@ set for one place in `fixes/` (documented in AGENTS.md):
 - `figure=child` on a statue or fountain: a child's proportions (a big head, short legs) instead of an adult's.
 - `figures=2|3` on a standing statue or a sculpted fountain: how many figures (a group on one pedestal).
 - `pedestal=bell|shaft` on a standing statue: a round bell-shaped pedestal, or a tall tapering granite shaft.
+- `fountain=tiered` on a fountain: an octagonal pool, a pedestal, two basins and a finial (`tiered_fountain`); `height` is
+  the whole fountain, `diameter` the pool across its corners, `direction` the bearing of a corner.
 - a `man_made=flagpole` memorial that flies the United States flag (`flag:wikidata=Q42537` or `country=US`).
 
 Everything is z-up metres, flat-shaded, one normal per face, in the style of furniture.py (this module imports its
@@ -23,7 +25,7 @@ import math
 import numpy as np
 
 from .features import flies_us_flag  # noqa: F401  (furniture.py asks for it here)
-from .furniture import PLINTH_STONE, _frame, _square_rot, annulus, box, disc, limb, octahedron, prism, pyramid
+from .furniture import FOUNTAIN_WATER, PLINTH_STONE, _frame, _square_rot, annulus, box, disc, limb, octahedron, prism, pyramid
 from .mesh import colour_bytes
 
 # --- Animals -------------------------------------------------------------------------------------------------------
@@ -267,6 +269,70 @@ def fountain_figures(p, x, y, d, o, top: float, radius: float, stone, colour) ->
         person(p, fx, fy, angle, pier, figure_height, colour, pose=(o.seed + k) % 4, child=child)
 
 
+# --- A tiered fountain ---------------------------------------------------------------------------------------------
+# `fountain=tiered` (the project's own tag, set through a fix for the Brewer Fountain on Boston Common): an octagonal
+# pool with a stone kerb, a pedestal, a wide shallow lower basin, a slender stem, a smaller upper basin and a finial.
+# `height` is the whole fountain above the ground round the pool, `diameter` the pool across its corners, and
+# `direction` the bearing of one of the pool's corners. Every size below is a share of `height` (H) or of the pool's
+# circumradius (R), set from the USGS lidar of spring 2021 (MA_CentralEastern_2021_B21) round the Brewer Fountain, with
+# H = 6.70 m and R = 4.55 m there. What the returns measure is marked "lidar"; the rest is the generic shape.
+TIERED_HEIGHT, TIERED_DIAMETER = 6.7, 9.1
+TIERED_KERB_HEIGHT = 0.10   # of R: lidar, the kerb's returns top out at 0.48 m (median 0.33 m)
+TIERED_KERB_INNER = 0.87    # inner circumradius / R: lidar, the kerb's inner edge lies 3.6 m from the axis at the flats
+TIERED_LOWER = (0.41, 0.485, 0.49)  # lower basin: lidar, bowl floor 2.75 m (share of H), rim 3.25 m, rim radius 2.2 m (of R)
+TIERED_UPPER = (0.82, 0.855, 0.28)  # upper basin: lidar, bowl floor 5.5 m, rim 5.7 m, rim radius up to 1.3 m (of R)
+TIERED_BOWL_FLOOR = 0.09    # of R: lidar, a basin's floor returns begin 0.4 m from the axis
+TIERED_FINIAL = (0.935, 0.06)  # bulb height (of H) and radius (of R): lidar, returns at 6.35 to 6.70 m within 0.45 m of the axis
+TIERED_STEM = (0.075, 0.055)   # generic: no returns between 3.3 and 5.5 m (a thin stem gives none); radii (of R)
+TIERED_PEDESTAL = (0.34, 0.27, 0.17)  # generic: nothing under the lower basin is measurable; foot, base and neck radii (of R)
+
+
+def is_tiered_fountain(tags) -> bool:
+    return str((tags or {}).get("fountain", "")).split(";")[0].strip().lower() == "tiered"
+
+
+def _bowl(p, colour, x, y, floor_z, rim_z, rim_r, floor_r, under_r, under_z, lip: float, sides: int = 16) -> None:
+    """A shallow basin: a cone sloping up from the floor to the rim (seen from above), a short vertical lip, the rim's
+    top and the cone under it down to the stem."""
+    prism(p, colour, x, y, floor_z, rim_z, floor_r, rim_r, sides, inward=True)
+    annulus(p, colour, x, y, rim_z, rim_r, rim_r - lip, sides)
+    prism(p, colour, x, y, rim_z - 0.04 * (rim_z - floor_z), rim_z, rim_r, sides=sides)
+    prism(p, colour, x, y, under_z, rim_z - 0.04 * (rim_z - floor_z), under_r, rim_r, sides)
+
+
+def tiered_fountain(p, x, y, d, o, stone, metal) -> None:
+    """The Brewer Fountain's kind of fountain, from `height` and `diameter` (see the constants above). Under 500
+    triangles."""
+    height = o.tall(TIERED_HEIGHT, 1.5, 30.0)
+    diameter = o.size if o.size is not None else TIERED_DIAMETER
+    radius = min(max(diameter, 2.0), 40.0) / 2
+    rot = 90.0 - d  # a corner of the octagon at bearing d
+    kerb = TIERED_KERB_HEIGHT * radius
+    inner = TIERED_KERB_INNER * radius
+    prism(p, stone, x, y, 0.0, kerb, radius, sides=8, rot=rot)
+    prism(p, stone, x, y, 0.0, kerb, inner, sides=8, rot=rot, inward=True)
+    annulus(p, stone, x, y, kerb, radius, inner, 8, rot)
+    disc(p, colour_bytes(FOUNTAIN_WATER), x, y, 0.8 * kerb, inner, 8, rot)
+    foot, base, neck = (k * radius for k in TIERED_PEDESTAL)
+    lo_floor, lo_rim, lo_r = TIERED_LOWER[0] * height, TIERED_LOWER[1] * height, TIERED_LOWER[2] * radius
+    up_floor, up_rim, up_r = TIERED_UPPER[0] * height, TIERED_UPPER[1] * height, TIERED_UPPER[2] * radius
+    stem_lo, stem_hi = (k * radius for k in TIERED_STEM)
+    # The pedestal: a foot, a body that narrows to a neck, a collar under the lower basin.
+    prism(p, metal, x, y, 0.8 * kerb, 0.05 * height, foot, base, 16, top=True)
+    prism(p, metal, x, y, 0.05 * height, 0.36 * height, base, neck, 16)
+    prism(p, metal, x, y, 0.36 * height, lo_floor, neck, 0.9 * neck, 16)
+    _bowl(p, metal, x, y, lo_floor, lo_rim, lo_r, TIERED_BOWL_FLOOR * radius, 0.9 * neck, lo_floor - 0.01 * height, 0.05 * radius)
+    # The stem, with a knop, up to the upper basin.
+    prism(p, metal, x, y, lo_floor, up_floor - 0.06 * height, stem_lo, stem_hi, 12)
+    prism(p, metal, x, y, up_floor - 0.06 * height, up_floor, 1.5 * stem_hi, 0.8 * stem_hi, 12)
+    _bowl(p, metal, x, y, up_floor, up_rim, up_r, TIERED_BOWL_FLOOR * radius, 0.8 * stem_hi, up_floor - 0.02 * height, 0.04 * radius, 12)
+    # The finial: a slender stem, a bulb and a point at the top.
+    bulb_z, bulb_r = TIERED_FINIAL[0] * height, TIERED_FINIAL[1] * radius
+    prism(p, metal, x, y, up_floor, bulb_z, 0.03 * radius, 0.025 * radius, 8)
+    octahedron(p, metal, x, y, bulb_z, bulb_r)
+    pyramid(p, metal, x, y, bulb_z + bulb_r * 0.8, height, 0.3 * bulb_r, 6)
+
+
 def number(value, default: float) -> float:
     """A tag's first number ("2", "2;3"), else `default`."""
     try:
@@ -324,3 +390,76 @@ def flag_memorial(p, x, y, d, o, top: float) -> None:
     prism(p, colour_bytes("#d8d8d4", o.shade), x, y, 2.2, top - ball, 0.07, 0.035, 8)
     octahedron(p, colour_bytes("#c9a24a"), x, y, top - ball, ball)
     flag(p, x, y, d, top)
+
+
+# --- A tall memorial column (a soldiers' and sailors' monument) -------------------------------------------------------
+# A `memorial=column` of GRAND_COLUMN_MIN_HEIGHT or more is not a plain shaft: it is a stepped base, a square pedestal with a
+# projecting block on each face that carries a group of figures, a round banded column, a capital and a standing figure on top,
+# the proportions of a Civil-War-era civic monument. The data gives the height (tag `height`; for the Soldiers and Sailors
+# Monument the USGS lidar's 25.2 m, in fixes/downtown-parks/common-monuments.toml, since Wikidata states none); every other
+# dimension is a share of it. The main levels follow that monument's profile in the same lidar (the top of the stepped base
+# and pedestal at about a third of the height, the figure groups between a sixth and a quarter, a shaft about 2.2 m through,
+# the capital's top at five sixths); the mouldings and figures are generic. Granite, with the figures in bronze (`figure()`).
+GRAND_COLUMN_MIN_HEIGHT = 15.0
+GRAND_STONE = "#9d988e"
+_GRAND_REFERENCE = 21.0
+
+
+def grand_column(p, x, y, d, o, top: float) -> None:
+    """A monument column `top` metres tall at (x, y), its pedestal's front toward `d`: five steps, a square pedestal with a
+    projecting block and two bronze figures on each of its four faces, a cap and a plinth, a round shaft with three bands, a
+    flared capital, a drum and a bronze figure on top. A walker can step up the base (steps of at most 0.3 m); the pedestal,
+    shaft and blocks are solid. About 3,400 triangles."""
+    k = top / _GRAND_REFERENCE
+    stone = lambda tone=1.0: colour_bytes(o.colour or GRAND_STONE, o.shade * tone)  # noqa: E731
+    bronze = o.figure()
+    step = min(0.3, 0.3 * k)
+    z = 0.0
+    for width in (0.40, 0.375, 0.35, 0.325, 0.30):  # the stepped base
+        box(p, stone(0.9 + 0.04 * (z / step)), x, y, z, z + step, width * top, width * top, d)
+        z += step
+    die_w, die_h = 0.19 * top, 0.255 * top
+    box(p, stone(0.96), x, y, z, z + 0.04 * die_h, die_w * 1.1, die_w * 1.1, d)  # the die's footing
+    box(p, stone(1.0), x, y, z + 0.04 * die_h, z + die_h, die_w, die_w, d)  # the pedestal's die
+    die_base, die_top = z, z + die_h
+    block_w, reach = 0.55 * die_w, 0.30 * die_w
+    block_h = 0.42 * die_h
+    group_h = min(0.085 * top, 0.9 * (die_h - block_h))
+    for face_k in range(4):  # a block on each face, carrying two figures looking outward
+        heading = d + 90.0 * face_k
+        sx, sy = math.sin(math.radians(heading)), math.cos(math.radians(heading))
+        rx, ry = math.cos(math.radians(heading)), -math.sin(math.radians(heading))  # to the right of the heading
+        centre_out = die_w / 2 + (reach - 0.1) / 2
+        bx, by = x + sx * centre_out, y + sy * centre_out
+        box(p, stone(1.04), bx, by, die_base, die_base + block_h, block_w, reach + 0.1, heading)
+        box(p, stone(1.1), bx, by, die_base + block_h, die_base + block_h + 0.04 * die_h, block_w * 1.06, (reach + 0.1) * 1.08, heading)
+        for side in (-1, 1):
+            fx, fy = bx + rx * side * 0.24 * block_w, by + ry * side * 0.24 * block_w
+            person(p, fx, fy, heading, die_base + block_h + 0.04 * die_h, group_h, bronze, pose=(o.seed + face_k + (side > 0)) % 4)
+    cap = 0.045 * die_h
+    box(p, stone(1.07), x, y, die_top, die_top + cap, die_w * 1.12, die_w * 1.12, d)
+    box(p, stone(1.1), x, y, die_top + cap, die_top + 1.7 * cap, die_w * 1.0, die_w * 1.0, d)
+    z = die_top + 1.7 * cap
+    plinth = 0.03 * top
+    box(p, stone(1.0), x, y, z, z + plinth, 0.17 * top, 0.17 * top, d)  # the column's plinth
+    z += plinth
+    shaft_r = 0.044 * top
+    prism(p, stone(0.94), x, y, z, z + 0.5 * k, 1.28 * shaft_r, 1.15 * shaft_r, 14, top=True)  # the torus at the shaft's foot
+    z += 0.5 * k
+    figure_h = 0.135 * top
+    fig0 = top - figure_h
+    drum_h, abacus_h, capital_h = 0.6 * k, 0.4 * k, 0.9 * k
+    shaft_top = fig0 - drum_h - abacus_h - capital_h
+    height = shaft_top - z
+    for i in range(24):  # the shaft tapers from its foot to its neck
+        t0, t1 = i / 24, (i + 1) / 24
+        prism(p, stone(0.98 + 0.06 * t0), x, y, z + height * t0, z + height * t1, shaft_r * (1 - 0.18 * t0), shaft_r * (1 - 0.18 * t1), 16)
+    for share in (0.0, 0.32, 0.66, 0.97):  # the bands
+        zb = z + height * share
+        r_b = shaft_r * (1 - 0.18 * share)
+        prism(p, stone(0.88), x, y, zb, zb + 0.36 * k, 1.16 * r_b, 1.16 * r_b, 16, top=True)
+    neck = shaft_r * (1 - 0.18)
+    prism(p, stone(1.04), x, y, shaft_top, shaft_top + capital_h, neck, 1.55 * shaft_r, 16, top=True)  # the capital flares
+    box(p, stone(1.1), x, y, shaft_top + capital_h, shaft_top + capital_h + abacus_h, 3.1 * shaft_r, 3.1 * shaft_r, d)
+    prism(p, stone(1.0), x, y, shaft_top + capital_h + abacus_h, fig0, 0.9 * shaft_r, 0.75 * shaft_r, 12, top=True)  # the statue's drum
+    person(p, x, y, d, fig0, figure_h, bronze, pose=(o.seed + 1) % 4)

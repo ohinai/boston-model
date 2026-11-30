@@ -8,8 +8,7 @@
     "diameter_crown": "1.9",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 1.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 1.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -26,8 +25,7 @@
     "diameter_crown": "2.2",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -44,8 +42,7 @@
     "diameter_crown": "2.7",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -62,8 +59,7 @@
     "diameter_crown": "2.4",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -112,8 +108,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -130,8 +125,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -148,8 +142,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -166,8 +159,8 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "height": "2.7",
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height 2.7 m: the median of the 49 clipped evergreens of the Garden that the USGS lidar of spring 2021 measures (2.2 to 3.1 m; measured/tree_heights.csv). This one stands under a taller tree's crown, which is what the lidar reads here (8.2 m), so it cannot be measured itself; the 3.5 m first estimated from its shadow was too much."
    },
    "geometry": {
     "type": "Point",
@@ -184,8 +177,7 @@
     "diameter_crown": "2.3",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.3 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.3 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -202,8 +194,7 @@
     "diameter_crown": "2.7",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -220,8 +211,7 @@
     "diameter_crown": "2.7",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -238,8 +228,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -256,8 +245,7 @@
     "diameter_crown": "2.9",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -274,8 +262,7 @@
     "diameter_crown": "2.7",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -292,8 +279,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -310,8 +296,7 @@
     "diameter_crown": "2.1",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.1 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.1 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -328,8 +313,7 @@
     "diameter_crown": "3.0",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -346,8 +330,7 @@
     "diameter_crown": "2.6",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -364,8 +347,7 @@
     "diameter_crown": "2.6",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -382,8 +364,7 @@
     "diameter_crown": "2.7",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.7 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -400,8 +381,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -418,8 +398,7 @@
     "diameter_crown": "2.2",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -436,8 +415,7 @@
     "diameter_crown": "2.3",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.3 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.3 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -454,8 +432,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -472,8 +449,7 @@
     "diameter_crown": "2.4",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -490,8 +466,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -508,8 +483,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -526,8 +500,7 @@
     "diameter_crown": "2.4",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -544,8 +517,7 @@
     "diameter_crown": "2.4",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.4 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -562,8 +534,7 @@
     "diameter_crown": "2.2",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.2 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -580,8 +551,7 @@
     "diameter_crown": "2.0",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -598,8 +568,7 @@
     "diameter_crown": "2.1",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.1 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.1 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -616,8 +585,7 @@
     "diameter_crown": "2.9",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -634,8 +602,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -652,8 +619,7 @@
     "diameter_crown": "2.9",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -670,8 +636,7 @@
     "diameter_crown": "3.0",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -688,8 +653,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -706,8 +670,7 @@
     "diameter_crown": "2.6",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -724,8 +687,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -742,8 +704,7 @@
     "diameter_crown": "2.5",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.5 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -760,8 +721,7 @@
     "diameter_crown": "2.8",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.8 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -778,8 +738,7 @@
     "diameter_crown": "2.9",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.9 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -796,8 +755,7 @@
     "diameter_crown": "2.6",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 2.6 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",
@@ -814,8 +772,7 @@
     "diameter_crown": "3.0",
     "leaf_type": "needleleaved",
     "leaf_cycle": "evergreen",
-    "height": "3.5",
-    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Height about 3.5 m, from its shadow against those of the 4.9 m lamp posts nearby."
+    "why": "A tree stands here that is in neither the city inventory nor OpenStreetMap. Its crown, 3.0 m across, shows in the USGS NAIP infrared image of 7 July 2023, and it is solid with a sharp shadow in the MassGIS spring 2023 aerial image, so it is evergreen. Its height is left to the USGS lidar measurement of spring 2021 (measured/tree_heights.csv), which finds the Garden's clipped evergreens 2.2 to 3.1 m tall; the 3.5 m first estimated from its shadow against the lamp posts' was too much."
    },
    "geometry": {
     "type": "Point",

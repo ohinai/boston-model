@@ -155,6 +155,51 @@ this page in the same pull request.
 - **Access:** Web Mercator map tiles only, with no token. Level 20 is the native
   resolution.
 
+### USGS 3DEP lidar point cloud, 2021: measured heights
+
+- **Used for:** the `pilot` and `boston` areas (the word `lidar` in `extra_sources` in `areas.toml`). The height of every tree
+  it can measure, and the roof height of buildings no other source gives one (the park kiosks, pavilions and sheds that stood
+  12 m tall). Read once by `boston-pipeline lidar <area>` (`pipeline/boston_pipeline/lidar.py`; `pip install -e "./pipeline[lidar]"`
+  for the LAZ reader) into two small tables, `measured/tree_heights.csv` and `measured/building_heights.csv`, which are
+  committed: a build, and the site's publish run, cannot download the point cloud, so they read the tables. Measured by hand
+  from the same returns, with the numbers in each fix's `why`: the Soldiers and Sailors Monument (25.2 m), the Parkman
+  Bandstand (podium, colonnade, dome and stair), the Washington statue in the Public Garden (8.5 m, not the 11.6 m it is
+  tagged), the Brewer Fountain (6.7 m, its two basins and its pool) and the Massachusetts State House: its dome (a sphere of
+  7.2 m radius on a drum, 37.9 m to its top where OpenStreetMap had 32 m), lantern and finial (46.8 m), the levels of its
+  portico, and the ground its front stands on.
+- **What:** "MA_CentralEastern_2021_B21", USGS 3D Elevation Program, quality level 2, collected 20 March to 24 April 2021
+  (leaves off), published 13 October 2022. One LAZ file per 1.5 km tile (LAS 1.4, point format 6; about 13 returns per m2),
+  NAD83(2011) / UTM zone 19N, heights NAVD88 (GEOID18), metres. Classified by the contractor: ground (2), building (6), bridge
+  deck (17), water, noise, and everything else above the ground as vegetation (3, 4, 5), which includes walls, poles, cranes
+  and monuments.
+- **Licence:** a US Government work in the public domain
+  ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)). Each tile's metadata
+  record gives its access constraint as "None. Any downloading and use of these data signifies a user's agreement to
+  comprehension and compliance of the USGS Standard Disclaimer" and asks that "Acknowledgement of the originating agencies
+  would be appreciated in products derived from these data". Credit: USGS 3D Elevation Program.
+- **Access:** tiles are listed by the [TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/products) (dataset "Lidar Point
+  Cloud (LPC)") and served from rockyweb.usgs.gov. Four tiles cover the pilot, 572 MB, kept in `data/lidar/`. The server
+  refuses a second connection and gives about 100 KB/s, so the command downloads one tile at a time and resumes.
+- **How a tree is measured.** The ground is the ground returns in 1 m cells; a tree's height is the second-highest
+  vegetation return within 2 m of its mapped position above the median ground within 2.5 m of the trunk. Set aside, and so
+  still estimated: fewer than 6 returns above 2 m (574 in the pilot), under or against a roof (455), no ground returns (170),
+  hidden under a taller mapped neighbour (116), taller than the trunk the inventory measured can carry (4 m + 0.8 m per
+  centimetre: 127), taller than its genus grows (19), under a bridge (2). 4,146 of the pilot's 5,609 trees are measured.
+  Against the estimates they replace, measured heights are 0.2 m lower in the median, 3.9 m lower at the 10th percentile and
+  4.2 m higher at the 90th.
+- **How a roof is measured.** The median of the building-class returns inside the outline shrunk by 0.5 m, above the median
+  ground in a ring 0.5 to 3 m outside it; at least 25 returns and 2 per m2. Against the City of Boston's surveyed height for
+  2,508 pilot buildings that have both, it is 0.1 m higher in the median and within 1.5 m for 88%. Only a building still at a
+  guessed height takes it: 71 in the pilot, their median 5.6 m where the guess was 12 m.
+- **What is wrong with it.** It is leaf-off: a bare broadleaf crown returns from its twigs, so its top can read a little
+  low. No tree in the data carries an independently surveyed height to measure that against, so it is not quantified; treat
+  heights as good to about a metre, low if anything. It is 2021: a tree planted or cut since is wrong (the trunk rule catches
+  the saplings; a fix's `height` overrules a measurement). A tree under another's crown that the data does not map is given
+  the taller tree's height. Only the `pilot` area is measured so far: `boston` needs on the order of 40 more tiles (an
+  estimate from the area, 5 to 7 GB).
+- **Also in the cloud, not used yet:** crown widths (an isolated crown's extent), the ground itself (terrain), and the heights
+  of lamps, flagpoles and other monuments.
+
 ## Planned
 
 These are open, verified and not yet wired into the pipeline. They are listed
@@ -172,20 +217,6 @@ roughly in the order they would improve accuracy.
   [TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/products).
 - **Alternative:** [MassGIS lidar terrain](https://www.mass.gov/info-details/massgis-data-lidar-terrain-data),
   0.5 m, public domain.
-
-### Tree heights and crowns: USGS 2021 lidar point cloud
-
-- **Would fix:** the estimated heights and crown widths of trees. Today both
-  come from species and trunk size, not from measurement.
-- **What:** the 2021 airborne lidar for eastern Massachusetts, project
-  `MA_CentralEastern_1_2021`. It was flown with the leaves off, so it shows the
-  tops of branches rather than full summer crowns.
-- **Licence:** public domain
-  ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)).
-- **Access:** point cloud tiles listed by the
-  [TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/products).
-- **Caveat:** the files are LAZ, so the pipeline needs a LAZ reader before it
-  can use them.
 
 ### Building shapes: Boston Planning Department 3D model
 

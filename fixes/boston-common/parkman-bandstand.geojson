@@ -1,0 +1,28 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "replaces": "w29576185",
+    "building": "temple",
+    "leisure": "bandstand",
+    "historic": "monument",
+    "name": "Parkman Bandstand",
+    "official_name": "George Francis Parkman Bandstand",
+    "building:material": "stone",
+    "start_date": "1912",
+    "architect": "Derby, Robinson & Shephard",
+    "wikidata": "Q7138603",
+    "wikipedia": "en:Parkman Bandstand",
+    "height": "9.9",
+    "direction": "6",
+    "why": "The Parkman Bandstand redrawn from the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program). OpenStreetMap's outline (w29576185, whose tags are kept here) is a circle 8 m across with no height, so the model drew the colonnade a fifth too small, about 9 m high, on low steps all round. The lidar shows a round podium whose floor is 1.93 m above the ground and whose edge is 5.2 m from its centre (this outline: a circle of that radius about the centre of the roof's returns, 0.55 m south of the old outline's), columns on a ring of 4.7 m, a cornice about 7.3 m up, and a dome whose top is 9.86 m above the ground (six returns between 9.85 and 9.86 m). Round the podium the ground is level except on the north side, where a landing 3 m wide stands 2.2 m out from the podium at about 1.5 m, with steps falling away along the podium to the east and to the west as far as 4.5 m from the stair's axis; the axis bears about 6 degrees east of north (the median bearing of the raised returns outside the podium), which is `direction`. The MassGIS leaf-off aerial photographs of spring 2023 and 2025 (15 cm; MassGIS) show the same plan: the dome, the podium's ring and stonework on the north side. Twelve columns is the count the 2023 aerial suggests (bright spots 30 degrees apart on the ring); the columns' and the entablature's mouldings are the generic shape."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[-71.0655028, 42.3543823], [-71.0654905, 42.3543813], [-71.0654787, 42.3543786], [-71.0654678, 42.3543743], [-71.0654583, 42.3543684], [-71.0654505, 42.3543613], [-71.0654447, 42.3543532], [-71.0654412, 42.3543444], [-71.06544, 42.3543352], [-71.0654413, 42.3543261], [-71.065445, 42.3543173], [-71.0654508, 42.3543093], [-71.0654587, 42.3543022], [-71.0654683, 42.3542964], [-71.0654793, 42.3542921], [-71.0654911, 42.3542895], [-71.0655035, 42.3542886], [-71.0655158, 42.3542896], [-71.0655276, 42.3542923], [-71.0655385, 42.3542967], [-71.065548, 42.3543025], [-71.0655558, 42.3543097], [-71.0655616, 42.3543178], [-71.0655651, 42.3543266], [-71.0655663, 42.3543357], [-71.065565, 42.3543448], [-71.0655613, 42.3543536], [-71.0655554, 42.3543617], [-71.0655475, 42.3543687], [-71.0655379, 42.3543745], [-71.065527, 42.3543788], [-71.0655151, 42.3543814], [-71.0655028, 42.3543823]]]
+   }
+  }
+ ]
+}

@@ -13,6 +13,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "pillow"]
 audit = ["pillow"]
+lidar = ["laspy[lazrs]>=2.5"]  # only `boston-pipeline lidar` reads point clouds; the build reads measured/*.csv and needs nothing
 
 [project.scripts]
 boston-pipeline = "boston_pipeline.cli:main"

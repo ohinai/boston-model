@@ -217,8 +217,10 @@ def describe(tags: dict, seed: int = 0) -> TreeShape:
     crown = _number(tags.get("diameter_crown"))
     has_crown = crown is not None and 1 <= crown <= 40
     # A tree known only by its crown width (one seen in a photograph) has no trunk or height to go by.
-    # The default trunk would make it tall and narrow, so size it from the crown instead.
-    from_crown = has_crown and not measured and _number(tags.get("circumference")) is None
+    # The default trunk would make it tall and narrow, so size it from the crown instead. With a measured
+    # height (the lidar's, on a tree found in a photograph) the trunk still comes from the crown.
+    crown_only = has_crown and _number(tags.get("circumference")) is None
+    from_crown = crown_only and not measured
 
     # An evergreen with no species whose measured height and crown make it nearly as wide as
     # it is tall is a clipped dome, such as the evergreens along the Public Garden's walks.
@@ -227,7 +229,7 @@ def describe(tags: dict, seed: int = 0) -> TreeShape:
 
     # Trunk diameter at breast height, cm.
     girth = _number(tags.get("circumference"))
-    if from_crown:
+    if crown_only:
         d = crown * 3.5  # the inverse of the crown cap below (0.28 d + 1.5 is about the crown width)
     elif girth is not None and 0.05 <= girth <= 8:
         d = girth / math.pi * 100

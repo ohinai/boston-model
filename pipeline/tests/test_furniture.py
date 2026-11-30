@@ -25,6 +25,7 @@ def _triangles(mesh):
 
 VARIANTS = [(k, {}) for k in KINDS] + [
     ("bench", {"variant": "backless"}),
+    ("bench", {"pad": True, "direction": 200}),
     ("lamp", {"variant": "arm", "direction": 135}),
     ("fountain", {"variant": "nozzle"}),
     ("statue", {"height": 0.3, "material": "bronze"}),
@@ -156,3 +157,109 @@ def test_statue_plinth_only_when_tall_enough():
     tall, small = _enu(_build("statue", height=3.4)), _enu(_build("statue", height=0.4))
     assert (tall[:, 2] < 0.1).sum() > 0 and np.ptp(tall[:, 0]) > 1.0  # wide plinth foot
     assert np.ptp(small[:, 0]) < 0.4  # figure only, no plinth
+
+
+# --- the concrete pad under a bench on lawn --------------------------------------------------------------------------
+def test_a_bench_on_a_pad_has_a_slab_flush_with_the_ground_that_turns_with_it():
+    plain, padded = _build("bench", x=0, y=0), _build("bench", x=0, y=0, pad=True)
+    assert len(padded.indices) - len(plain.indices) == 6  # one flat rectangle: two triangles
+    for direction, along in ((0, 0), (90, 1)):  # the sitter looks north: the pad's long side runs east-west; east: north-south
+        enu = _enu(_build("bench", x=0, y=0, direction=direction, pad=True))
+        slab = enu[(enu[:, 2] > 0) & (enu[:, 2] < 0.02)]
+        assert 0.01 < slab[:, 2].max() < 0.02  # a centimetre or two up: flush, not a step
+        assert np.ptp(slab[:, along]) == pytest.approx(1.8 + 2 * 0.25, abs=0.01)  # a little wider than the bench
+        assert np.ptp(slab[:, 1 - along]) == pytest.approx(0.45 + 1.1, abs=0.01)  # behind the seat to in front of it
+        assert slab[:, 1 - along].max() > -slab[:, 1 - along].min()  # most of it in front of the bench (north, then east)
+
+
+def test_a_pad_follows_the_benchs_length_and_other_kinds_ignore_it():
+    enu = _enu(_build("bench", x=0, y=0, size=3.0, pad=True))
+    slab = enu[(enu[:, 2] > 0) & (enu[:, 2] < 0.02)]
+    assert np.ptp(slab[:, 0]) == pytest.approx(3.0 + 0.5, abs=0.01)
+    assert len(_build("lamp", pad=True).indices) == len(_build("lamp").indices)
+
+
+def test_a_built_tile_gives_a_pad_only_to_a_bench_on_lawn(tmp_path):
+    from shapely.geometry import box
+
+    from boston_pipeline.features import Area, Object, Scene
+    from boston_pipeline.tiles import build
+    from test_parks import _mesh_data, _read_glb
+
+    def furniture_triangles(*benches, name):
+        scene = Scene()
+        scene.areas["green"].append(Area("w1", box(0, 0, 256, 128), {"leisure": "park"}, "lawn"))
+        scene.areas["path"].append(Area("w2", box(0, 128, 256, 256), {"highway": "pedestrian", "area": "yes"}, "paved"))
+        scene.objects = [Object(f"n{i}", x, y, "bench", direction=0.0) for i, (x, y) in enumerate(benches)]
+        build(scene, [(0, 0)], tmp_path / name, {"name": "Test"}, None)
+        path = tmp_path / name / "tiles" / "0_0.glb"
+        document = _read_glb(path)
+        layer = next(m["primitives"][0] for m in document["meshes"] if m["name"] == "furniture")
+        return len(_mesh_data(path, document, layer)[1])
+
+    bare = furniture_triangles((100.0, 200.0), name="paved")  # on paving
+    assert furniture_triangles((100.0, 50.0), name="lawn") == bare + 2  # on lawn: the slab, two triangles
+    assert furniture_triangles((100.0, 50.0), (100.0, 200.0), name="both") == 2 * bare + 2
+
+
+# --- The tiered fountain (fountain=tiered: the Brewer Fountain) ---------------------------------------------------
+from boston_pipeline import monuments  # noqa: E402
+
+TIERED = {"fountain": "tiered"}
+
+
+def _tiered(height=6.7, diameter=9.1, direction=9.0):
+    return _enu(_build("fountain", x=0, y=0, height=height, size=diameter, direction=direction, tags=TIERED))
+
+
+def test_tag_chooses_the_tiered_fountain_and_a_plain_one_is_unchanged():
+    plain = _build("fountain", x=0, y=0, height=3, size=3.0)
+    same = _build("fountain", x=0, y=0, height=3, size=3.0, tags={"amenity": "fountain", "name": "Pond"})
+    assert np.array_equal(plain.positions, same.positions)
+    tiered = _build("fountain", x=0, y=0, height=3, size=3.0, tags=TIERED)
+    assert not np.array_equal(plain.positions, tiered.positions)
+    assert len(tiered.indices) // 3 > len(plain.indices) // 3
+
+
+def test_tiered_fountain_is_as_tall_as_stated_and_the_pool_as_wide():
+    for height, diameter in ((6.7, 9.1), (4.0, 6.0)):
+        enu = _tiered(height, diameter)
+        assert enu[:, 2].max() == pytest.approx(height, abs=0.01)
+        assert np.hypot(enu[:, 0], enu[:, 1]).max() == pytest.approx(diameter / 2, abs=0.01)  # the pool's corners
+
+
+def test_tiered_fountain_pool_is_an_octagon_with_a_corner_at_the_direction():
+    enu = _tiered(direction=9.0)
+    kerb = enu[np.isclose(enu[:, 2], 0.10 * 4.55, atol=1e-3) & (np.hypot(enu[:, 0], enu[:, 1]) > 4.5)]
+    bearings = np.sort(np.round(np.degrees(np.arctan2(kerb[:, 0], kerb[:, 1])) % 360, 1))
+    assert len(set(bearings)) == 8
+    assert np.allclose(sorted(set(bearings)), [9 + 45 * k for k in range(8)], atol=0.2)
+
+
+def test_tiered_fountain_tiers_are_where_the_shares_put_them():
+    height, radius = 6.7, 4.55
+    enu = _tiered(height)
+    r = np.hypot(enu[:, 0], enu[:, 1])
+
+    def widest(z):  # the widest part of the fountain that stands at height z (above the pool)
+        sel = np.isclose(enu[:, 2], z, atol=0.01) & (r < radius - 0.1)
+        return r[sel].max() if sel.any() else None
+
+    assert widest(monuments.TIERED_LOWER[1] * height) == pytest.approx(monuments.TIERED_LOWER[2] * radius, abs=0.01)  # lower rim: 3.25 m, 2.2 m out
+    assert widest(monuments.TIERED_UPPER[1] * height) == pytest.approx(monuments.TIERED_UPPER[2] * radius, abs=0.01)  # upper rim: 5.7 m, 1.3 m out
+    assert 3.2 < monuments.TIERED_LOWER[1] * height < 3.3 and 5.6 < monuments.TIERED_UPPER[1] * height < 5.8
+    # nothing wider than the stem between the basins: the lower basin is wider than the upper, which is wider than the stem
+    between = enu[(enu[:, 2] > 3.3) & (enu[:, 2] < 5.2)]  # the stem: 3.3 to 5.5 m has no returns, so only a thin stem
+    assert np.hypot(between[:, 0], between[:, 1]).max() < 0.5
+    top = enu[enu[:, 2] > 6.4]
+    assert np.hypot(top[:, 0], top[:, 1]).max() < 0.45  # the finial's returns lie within 0.45 m of the axis
+
+
+def test_tiered_fountain_triangle_budget():
+    assert len(_build("fountain", x=0, y=0, height=6.7, size=9.1, tags=TIERED).indices) // 3 < 1500
+
+
+def test_tiered_fountain_is_scaled_by_its_data():
+    small, big = _tiered(3.0, 4.0), _tiered(6.0, 8.0)
+    assert np.allclose(big[:, 2].max(), 2 * small[:, 2].max(), atol=0.01)
+    assert np.hypot(big[:, 0], big[:, 1]).max() == pytest.approx(2 * np.hypot(small[:, 0], small[:, 1]).max(), abs=0.01)

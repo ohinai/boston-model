@@ -1,0 +1,57 @@
+# The Massachusetts State House (w29718019, mapped in parts): the heights and roof shapes OpenStreetMap gives its parts are
+# removed, so that the parts are drawn from the City of Boston's 3D model of the building (PDDL; city3d.py), which has its
+# real roofs. OpenStreetMap's are 4 to 7 m too low against the USGS lidar point cloud of spring 2021
+# (MA_CentralEastern_2021_B21; USGS 3D Elevation Program), and the model refused to stand on them (it is drawn only where
+# the map's heights agree with it). Heights below are above the lawn at the foot of the Beacon Street front (30.3 m NAVD88).
+# The dome, its lantern and the portico are in state-house.geojson. Colours and materials are left as mapped.
+
+["w29718019"]
+why = "The ground the State House stands on. The building is on the slope of Beacon Hill: in the lidar the lawn at the foot of the Beacon Street front is 30.3 m NAVD88 and Derne Street behind it 20.3 m. The model world is flat, and the City's 3D model was stood on the median of the ground round the building (25.9 m), which made the front 4.4 m too tall. `model:ground` stands it on the front lawn, so the front is right and the rear, seen from Derne Street, is 10 m shorter than it is."
+at = [42.35877, -71.06377]
+set = { "model:ground" = "30.3" }
+
+["w822603180"]
+why = "The State House's rear annex and the blocks north of the Bulfinch front, 5,873 m2: OpenStreetMap says 18 m to a flat roof. In the lidar its roofs lie 19.3 to 26.4 m up (5th to 95th percentile, 23.5 m in the middle), and they are hipped, with light wells and skylights (MassGIS leaf-off aerials of 2023 and 2025; MassGIS). The height and the roof tags are removed so that the City's 3D model, which has those roofs, draws it. Its walls are yellow brick: the project owner's observation (30 November 2026). The City's assessment says only brick, which the model drew red. #d0a460 is a yellow brick chosen to stand for it, not a measured colour; it is warm enough that the facade shader still draws it as brick."
+at = [42.35882, -71.06388]
+unset = ["height", "roof:height", "roof:levels"]
+set = { "building:colour" = "#d0a460" }
+
+["w240316612"]
+why = "The State House's west wing (white marble): OpenStreetMap says a flat roof at 15 m. In the lidar its eaves are about 18.1 m up and its ridge 22.7 m, a hipped roof, as the MassGIS aerial of 2023 shows. The height is removed so that the City's 3D model draws it. See w822603180."
+at = [42.35814, -71.06434]
+unset = ["height"]
+
+["w240316624"]
+why = "The State House's east wing (white marble): OpenStreetMap says a flat roof at 15 m. In the lidar its eaves are about 18.0 m up and its ridge 22.7 m, a hipped roof. The height is removed so that the City's 3D model draws it. See w822603180."
+at = [42.35833, -71.06308]
+unset = ["height"]
+
+["w240399430"]
+why = "The block behind the State House's Bulfinch front: OpenStreetMap says a gabled roof from 15 to 18 m. In the lidar the roof lies 20.9 to 24.8 m up. The height and roof tags are removed so that the City's 3D model draws it. See w822603180. Its colour is stated so that it stays the red brick it was drawn in (the City's assessment gives it brick) now that the annex behind it, whose colours a part with none of its own takes, is yellow; whether this block is red or yellow brick has not been checked."
+at = [42.35830, -71.06372]
+unset = ["height", "roof:shape", "roof:height", "roof:levels"]
+set = { "building:colour" = "#a3644c" }
+
+["w240316598"]
+why = "The State House's Bulfinch front block: OpenStreetMap says a hipped roof from 15 to 20 m. In the lidar its front wall carries a cornice 18.7 m up, the roof is 19.9 m up at the wall and its ridge 21.3 m: a low hip. The block is 53 m wide. The height and roof tags are removed so that the City's 3D model draws it. See w822603180. It has three storeys of windows, not the 2 OpenStreetMap counts: the project owner's observation (30 November 2026). OpenStreetMap's count is removed and the three are stated as `facade:storeys`, the rows of windows to draw, because a fix that sets `building:levels` restates the building's height, and this block's height is the City model's."
+at = [42.35817, -71.06369]
+unset = ["height", "roof:shape", "roof:height", "building:levels"]
+set = { "facade:storeys" = "3" }
+
+["w240399429"]
+why = "The link between the State House's Bulfinch front and its west wing: OpenStreetMap says a hipped roof to 18 m; in the lidar the roof lies 18.2 to 22.7 m up. The height and roof tags are removed so that the City's 3D model draws it. See w822603180. Its colour is stated so that it stays the red brick of the front it joins (see w240399430)."
+at = [42.35809, -71.06444]
+unset = ["height", "roof:shape", "roof:height", "roof:levels"]
+set = { "building:colour" = "#a3644c" }
+
+["w240399428"]
+why = "The link between the State House's Bulfinch front and its east wing: OpenStreetMap says a hipped roof to 18 m; in the lidar the roof lies 21.1 to 22.8 m up. The height and roof tags are removed so that the City's 3D model draws it. See w822603180. Its colour is stated so that it stays the red brick of the front it joins (see w240399430)."
+at = [42.35832, -71.06297]
+unset = ["height", "roof:shape", "roof:height", "roof:levels"]
+set = { "building:colour" = "#a3644c" }
+
+["w240316619"]
+why = "The attic block of the State House, which carries the dome: OpenStreetMap says a gabled roof from 21 to 25 m. In the lidar its walls end about 25.1 m up and its roof rises from there to the platform at the drum's foot, 28.5 m: a low pyramid, copper green in the MassGIS aerial of 2023, which is the colour OpenStreetMap gives it. The height and the roof's shape are removed so that the City's 3D model draws it; the roof's colour and material stay. Its wall colour is stated so that it is the red brick of the front it stands on (OpenStreetMap gives the front brick), not the annex's yellow."
+at = [42.35817, -71.06369]
+unset = ["height", "roof:shape", "roof:height", "roof:orientation"]
+set = { "building:colour" = "#a3644c" }

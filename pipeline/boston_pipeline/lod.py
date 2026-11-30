@@ -44,7 +44,8 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from . import world
-from .features import MULCH_PARKS, Building, polygons_of
+from .city3d import wall_rise
+from .features import MULCH_PARKS, Building, polygons_of, storey_height
 from .gltf import Material, write_glb_cells
 from .markings import ASPHALT
 from .mesh import FLOOR_HEIGHT, MAX_STOREYS, Mesh, MeshBuilder, add_walls, colour_bytes, srgb_to_linear, triangulate
@@ -279,7 +280,9 @@ def add_buildings(builder: MeshBuilder, buildings: list[Building], origin) -> No
         blocks = prisms(building.tiers) if building.tiers else [(building.polygon, top)]
         for polygon, block_top in blocks:
             footprint = simplified_footprint(polygon)
-            floors = max(1, round((block_top - bottom) / FLOOR_HEIGHT))
+            rise = (wall_rise(building.shells) if building.shells else None) or (building.height if building.tiers else block_top) - bottom
+            storey = storey_height(building.tags, rise)  # as tiles.py counts the rows
+            floors = max(1, round((block_top - bottom) / (storey or FLOOR_HEIGHT)))
             add_walls(builder, footprint, bottom, block_top, origin, far_wall_colour(building.wall_colour, floors))
             add_flat_checked(builder, footprint, block_top, origin, colour_bytes(building.roof_colour))
 

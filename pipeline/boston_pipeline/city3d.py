@@ -495,13 +495,188 @@ class Terrain:
 def eligible(building) -> bool:
     """Whether a model may replace this building's extruded outline: not one the pipeline draws by hand (a stadium's stand, an
     open pavilion, a bandstand), not one whose roof the map describes, not a fix's, not one that starts above the ground."""
-    from . import pavilions, playgrounds, stadium
+    from . import pavilions, playgrounds, porticos, stadium
 
     return (
         building.roof is None and building.min_height < 0.5 and building.height_source != "override"
         and building.tags.get("building") != "roof" and stadium.part_plan(building) is None
         and pavilions.roof_shape(building.tags) is None and playgrounds.open_structure(building) is None
+        and not porticos.is_portico(building.tags)
     )
+
+
+# ---------------------------------------------------------------------------------- one model, several parts of the map
+
+SHARE_INSET = 0.4  # metres in from a wall: where the part of the map that the wall belongs to is looked for
+SHARE_NEAR = 3.0  # a piece of the model outside every outline goes to the nearest outline within this, else to the first
+SHARE_MIN = 0.02  # m2: a smaller piece is a sliver between two outlines and is dropped
+SHARE_STEP = 0.3  # metres: a face that starts this far under a raised part's foot is not that part's to replace
+
+
+def share(tri: np.ndarray, face: np.ndarray, wall: np.ndarray, owners: list, blocked: list = ()) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Cut a placed model among the outlines it covers: for each of `owners` (polygons, world metres) the triangles of the
+    model that stand over it and their face numbers. A roof face is cut in plan along the outlines; a wall face is cut by
+    vertical lines where the wall, taken SHARE_INSET inside the building, passes from one outline to the next, so the wall
+    of a tower belongs to the tower and not to the roof it rises from. `blocked` is (polygon, foot, top) triples: the parts
+    of the map that draw their own shape there (a dome a fix describes, a portico), and the heights between which they
+    stand in for the model. A face of the model over one that starts between those heights is dropped; one that starts
+    lower is the building under a raised part, and one that starts at the part's top or above is what stands on it (the
+    wall over a portico), and both stay. A wall that starts within them and rises past the top of a part on the ground is
+    cut at that top, and what is above stays. Where outlines overlap, the smallest has the piece; a piece over none goes to the
+    nearest. Face numbers are kept, so `Shell.wall` still says what each is."""
+    zones = list(owners) + [polygon for polygon, _, _ in blocked]
+    foot = [0.0] * len(owners) + [float(low) for _, low, _ in blocked]
+    head = [math.inf] * len(owners) + [float(high) for _, _, high in blocked]
+    tree = shapely.STRtree(zones)
+    size = [zone.area for zone in zones]
+    out_t: list[list[np.ndarray]] = [[] for _ in owners]
+    out_f: list[list[np.ndarray]] = [[] for _ in owners]
+
+    def takes(i: int, low: float) -> bool:
+        """Whether zone i has a say over a face whose lowest point is `low`: an owner always, a blocked part between its foot and its top."""
+        return i < len(owners) or foot[i] - SHARE_STEP <= low < head[i] - SHARE_STEP
+
+    def zone_at(x: float, y: float, low: float) -> int:
+        point = shapely.Point(x, y)
+        inside = [int(i) for i in tree.query(point, predicate="intersects") if takes(int(i), low)]
+        if inside:
+            return min(inside, key=lambda i: size[i])
+        near = [int(i) for i in tree.query(point.buffer(SHARE_NEAR), predicate="intersects") if takes(int(i), low)]
+        return min(near, key=lambda i: zones[i].distance(point)) if near else 0
+
+    def emit(zone: int, corners: np.ndarray, number: int) -> None:
+        if zone < len(owners) and len(corners):
+            out_t[zone].append(corners)
+            out_f[zone].append(np.full(len(corners), number, np.int32))
+
+    for number in np.unique(face):
+        members = tri[face == number].astype(np.float64)
+        if wall[number]:
+            cross = np.cross(members[:, 1] - members[:, 0], members[:, 2] - members[:, 0])
+            normal = cross[np.argmax(np.linalg.norm(cross, axis=1))][:2]
+            normal = normal / max(np.hypot(*normal), 1e-12)  # outward: the face's triangles are wound counter-clockwise seen from outside
+            tangent = np.array([-normal[1], normal[0]])
+            along = members[:, :, :2] @ tangent
+            plane = float((members[:, :, :2] @ normal).mean())
+            s0, s1 = float(along.min()), float(along.max())
+            low = float(members[:, :, 2].min())
+            inside = normal * (plane - SHARE_INSET)
+            line = shapely.LineString([inside + tangent * s0, inside + tangent * s1])
+            cuts = {s0, s1}
+            for i in tree.query(line, predicate="intersects"):
+                for point in shapely.get_coordinates(line.intersection(zones[int(i)].boundary)):
+                    cuts.add(float(np.clip((point - inside) @ tangent, s0, s1)))
+            marks = sorted(cuts)
+            spans: list[list] = []
+            for a, b in zip(marks, marks[1:]):
+                if b - a < 0.01:
+                    continue
+                zone = zone_at(*(inside + tangent * (a + b) / 2), low)
+                if spans and spans[-1][0] == zone:
+                    spans[-1][2] = b
+                else:
+                    spans.append([zone, a, b])
+            high = float(members[:, :, 2].max())
+            # A wall that rises past the top of a part on the ground that draws itself is cut there: above is the building's.
+            rises = any(zone >= len(owners) and high > head[zone] + SHARE_STEP for zone, _, _ in spans)
+            if len(spans) <= 1 and not rises:
+                emit(spans[0][0] if spans else zone_at(*(inside + tangent * (s0 + s1) / 2), low), members, number)
+                continue
+            spans[0][1], spans[-1][2] = s0 - 1.0, s1 + 1.0
+            flat = shapely.union_all(shapely.set_precision(shapely.polygons(np.stack([along, members[:, :, 2]], axis=2)), SNAP))
+            z1 = high + 1.0
+            for zone, a, b in spans:
+                z0 = low - 1.0
+                if zone >= len(owners):
+                    if high <= head[zone] + SHARE_STEP:
+                        continue
+                    z0 = head[zone]
+                    zone = zone_at(*(inside + tangent * (max(a, s0) + min(b, s1)) / 2), z0)
+                    if zone >= len(owners):
+                        continue
+                for piece in _pieces(flat.intersection(shapely.box(a, z0, b, z1))):
+                    vertices, triangles = _triangulated(piece)
+                    if len(triangles) and piece.area >= SHARE_MIN:
+                        xy = vertices[:, :1] * tangent + plane * normal
+                        emit(zone, np.column_stack([xy, vertices[:, 1]])[triangles], number)
+            continue
+        plan = shapely.union_all(shapely.set_precision(shapely.polygons(members[:, :, :2]), SNAP))
+        low = float(members[:, :, 2].min())
+        hit = sorted((int(i) for i in tree.query(plan, predicate="intersects") if takes(int(i), low)), key=lambda i: size[i])
+        if len(hit) == 1 and zones[hit[0]].contains(plan):
+            emit(hit[0], members, number)
+            continue
+        points = members.reshape(-1, 3)
+        coeff, *_ = np.linalg.lstsq(np.column_stack([points[:, 0], points[:, 1], np.ones(len(points))]), points[:, 2], rcond=None)
+
+        def lift(zone: int, geometry) -> None:
+            for piece in _pieces(geometry):
+                if piece.area < SHARE_MIN:
+                    continue
+                vertices, triangles = _triangulated(piece)
+                if len(triangles):
+                    z = vertices[:, 0] * coeff[0] + vertices[:, 1] * coeff[1] + coeff[2]
+                    emit(zone, np.column_stack([vertices, z])[triangles], number)
+
+        rest = plan
+        for i in hit:
+            lift(i, rest.intersection(zones[i]))
+            rest = rest.difference(zones[i])
+        for piece in _pieces(rest):
+            if piece.area >= SHARE_MIN:
+                spot = piece.representative_point()
+                lift(zone_at(spot.x, spot.y, low), piece)
+    return [
+        (np.concatenate(t), np.concatenate(f)) if t else (np.zeros((0, 3, 3)), np.zeros(0, np.int32))
+        for t, f in zip(out_t, out_f)
+    ]
+
+
+# The model world is flat, and a model stands on the median of the city's terrain round its outline. On a slope that is the
+# wrong ground for a building whose front matters: the State House's front lawn is 10 m above the street behind it, so the
+# median put its front 4.4 m too tall. The project's own tag `model:ground`, set through a fix on the building or on the
+# outline of a building mapped in parts, states the level the model stands on instead: metres in the models' datum (NAVD88,
+# which is also the USGS lidar's). What the model has below that level is cut off.
+GROUND_TAG = "model:ground"
+
+
+def stated_ground(building, grounds: dict) -> float | None:
+    """The level a fix says the model of this building stands on (see GROUND_TAG): its own tag, else its outline's; None if neither."""
+    from .features import parse_number
+
+    value = parse_number(building.tags.get(GROUND_TAG))
+    if value is None and building.part_of is not None:
+        value = parse_number(grounds.get(building.part_of))
+    return value if value is not None and -50.0 < value < 500.0 else None
+
+
+WALL_SAYS = ("building:colour", "building:material")  # tags that state a part's wall colour
+ROOF_SAYS = ("roof:colour", "roof:material")
+
+
+def _states(tags: dict, keys: tuple[str, ...]) -> bool:
+    """Whether the map itself states one of these for a building part: a mapper's tag or a fix's, not a value another source
+    gave the building (the assessment's `building:material` says where it came from in `building:material:source`)."""
+    return any(tags.get(key) and not tags.get(key + ":source") for key in keys)
+
+
+def _draws_itself(building) -> bool:
+    """Whether a part of a building stands in place of the model there: one a fix describes, or a portico."""
+    from . import porticos
+
+    return building.height_source == "override" or porticos.is_portico(building.tags)
+
+
+def _middle_roof(tri: np.ndarray, face: np.ndarray, wall: np.ndarray) -> float | None:
+    """The height half of a shell's roof area lies at or below; None if it has no roof."""
+    roofs = tri[~wall[face]].astype(np.float64)
+    if not len(roofs):
+        return None
+    _, area = _normals(roofs)
+    z = roofs[:, :, 2].mean(axis=1)
+    order = np.argsort(z)
+    cumulative = np.cumsum(area[order]) / max(area.sum(), 1e-9)
+    return float(z[order][min(int(np.searchsorted(cumulative, 0.5)), len(z) - 1)])
 
 
 def apply(scene, models: list[Model], terrain: Terrain) -> dict:
@@ -512,16 +687,26 @@ def apply(scene, models: list[Model], terrain: Terrain) -> dict:
     reaches it, and where the height the map or the survey states for the
     building lies within HEIGHT_SLACK of the model's roof (else the model is of another building: one rebuilt since). Two models of
     one building (a Complete one over a Current one) are drawn once. An OpenStreetMap building the models cover by HIDE_COVER is
-    drawn only as its model; the others around it keep their outlines. Returns counts."""
+    drawn only as its model; the others around it keep their outlines.
+
+    A building the map draws in parts (`building:part`, the parts of one outline) that the city modelled as one is shared
+    out: each part the model covers takes the faces of the model that stand over it (`share`), so each has its own entry
+    in the tile data and the wall and roof colours the map states for it (a part with none stated takes the colours of the
+    part the model belongs to, so that guessed colours do not make a patchwork of one building). A part that a file in fixes/ describes (its height is the fix's:
+    a dome, a lantern) and a portico draw themselves, and the model is cut away where they stand: up to its own height
+    under a part that stands on the ground (what the model has above it, the wall over a portico, stays), and from its
+    foot up under a part raised on `min_height`. A part whose roof OpenStreetMap describes is drawn over the model, as
+    before. Returns counts."""
     from shapely import STRtree
 
     stats = {
         "models": len(models), "drawn": 0, "absorbed": 0, "no building under": 0, "no ground": 0, "height disagrees": 0,
-        "duplicate": 0, "outline not covered": 0, "pitched": 0, "stepped": 0, "remainders": 0,
+        "duplicate": 0, "outline not covered": 0, "pitched": 0, "stepped": 0, "remainders": 0, "shared": 0,
     }
     candidates = [b for b in scene.buildings if eligible(b)]
     if not models or not candidates or not len(terrain.triangles):
         return stats
+    grounds = {o.id: o.tags.get(GROUND_TAG) for o in getattr(scene, "outlines", ()) if o.tags.get(GROUND_TAG)}
     tree_b = STRtree([b.polygon for b in candidates])
     accepted = []
     for model in sorted(models, key=lambda m: (STATUS_RANK.get(m.status, 9), -(m.lod or 0), m.id)):
@@ -539,9 +724,12 @@ def apply(scene, models: list[Model], terrain: Terrain) -> dict:
             stats["no ground"] += 1
             continue
         owner = max(overlaps, key=overlaps.get)
+        said = stated_ground(candidates[owner], grounds)
+        if said is not None:
+            ground = said
         low, middle, top = roof_levels(model, ground)
         stated = candidates[owner]
-        if stated.height_source in ("city", "height", "town") and not low - HEIGHT_SLACK <= stated.height <= top + HEIGHT_SLACK:
+        if stated.height_source in ("city", "height", "town", "lidar") and not low - HEIGHT_SLACK <= stated.height <= top + HEIGHT_SLACK:
             stats["height disagrees"] += 1
             continue
         accepted.append((model, overlaps, owner, ground, middle))
@@ -575,17 +763,43 @@ def apply(scene, models: list[Model], terrain: Terrain) -> dict:
             drawn.append(entry)
         else:
             stats["outline not covered"] += 1
+    sharing: set[int] = set()
     for model, overlaps, owner, ground, middle in drawn:
         shifted = model.triangles.astype(np.float64)
         shifted[:, :, 2] -= ground
         tri, face = clip_above(shifted, model.face)
         building = candidates[owner]
-        building.shells += (Shell(model.id, tri.astype(np.float32), face, model.wall),)
-        if building.height_source in ("default", "levels"):
-            building.height = round(middle, 1)  # the far view's block, and the figure notes quote
         stats["drawn"] += 1
         stats[model.shape] += 1
-    owners = {id(candidates[entry[2]]) for entry in drawn}
+        # The parts of one mapped building under this model, the owner first; and the parts of it that draw themselves.
+        outline = building.part_of
+        parts = [owner] + [i for i in overlaps if i != owner and i in covered and candidates[i].part_of == outline] if outline else [owner]
+        # A part on the ground stands in for the model up to its own height; a raised one (a dome on its drum) from its foot up.
+        own = [
+            (b.polygon, b.min_height, math.inf) if b.min_height >= 0.5 else (b.polygon, 0.0, b.height) for b in scene.buildings
+            if outline and b.part_of == outline and _draws_itself(b) and b.polygon.intersects(model.footprint)
+        ]
+        if len(parts) == 1 and not own:
+            building.shells += (Shell(model.id, tri.astype(np.float32), face, model.wall),)
+            if building.height_source in ("default", "levels"):
+                building.height = round(middle, 1)  # the far view's block, and the figure notes quote
+            continue
+        stats["shared"] += 1
+        for i, (t, f) in zip(parts, share(tri, face, model.wall, [candidates[i].polygon for i in parts], own)):
+            if not len(t):
+                continue
+            part = candidates[i]
+            part.shells += (Shell(model.id, t.astype(np.float32), f, model.wall),)
+            sharing.add(i)
+            # A colour the map states for a part is the part's; a colour guessed for it would make one building a patchwork.
+            if i != owner and not _states(part.tags, WALL_SAYS):
+                part.wall_colour = building.wall_colour
+            if i != owner and not _states(part.tags, ROOF_SAYS):
+                part.roof_colour = building.roof_colour
+            level = _middle_roof(t, f, model.wall)
+            if part.height_source in ("default", "levels") and level is not None:
+                part.height = round(level, 1)
+    owners = {id(candidates[entry[2]]) for entry in drawn} | {id(candidates[i]) for i in sharing}
     touched: set[int] = set()
     for model, overlaps, owner, *_ in drawn:
         touched.add(owner)
@@ -611,7 +825,27 @@ def apply(scene, models: list[Model], terrain: Terrain) -> dict:
 # ------------------------------------------------------------------------------------------------------------ drawing
 
 
-def _wall_uvs(tri: np.ndarray, fid: np.ndarray) -> np.ndarray:
+def wall_rise(shells) -> float | None:
+    """How tall the walls of a building drawn from its model stand: its eaves, the level a twentieth of its roof's area
+    starts at or below (so a dormer or a bulkhead does not count, and a gable's wall counts to where the roof begins, not to
+    the ridge). None with no roof. It is what a count of storeys is divided into (features.storey_height): the model's
+    walls, not a height the map states."""
+    lows, areas = [], []
+    for shell in shells:
+        roofs = shell.triangles[~shell.wall[shell.face]].astype(np.float64)
+        if len(roofs):
+            _, area = _normals(roofs)
+            lows.append(roofs[:, :, 2].min(axis=1))
+            areas.append(area)
+    if not lows:
+        return None
+    low, area = np.concatenate(lows), np.concatenate(areas)
+    order = np.argsort(low)
+    cumulative = np.cumsum(area[order]) / max(area.sum(), 1e-9)
+    return float(low[order][min(int(np.searchsorted(cumulative, 0.05)), len(low) - 1)])
+
+
+def _wall_uvs(tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: float | None = None) -> np.ndarray:
     """Facade UVs (m, 3, 2) for wall triangles in tile-local metres, as `mesh.add_walls(facade=True)` makes them: u counts window
     bays along the wall and v storeys up it, with the per-wall seed and the storey count carried in their whole parts. A wall
     face is one unit: its bays and storeys are counted over the whole face, however many triangles it was cut into."""
@@ -635,8 +869,8 @@ def _wall_uvs(tri: np.ndarray, fid: np.ndarray) -> np.ndarray:
     length = high - low
     bays = np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0)
     rise = np.maximum(top - foot, 1e-6)
-    floors = np.maximum(1, np.round(rise / FLOOR_HEIGHT))
-    seed = (facade_seeds(tri[first, 0, :2]) + np.where(foot > 0.5, FACADE_SEEDS, 0)) * SEED_STRIDE
+    floors = np.maximum(1, np.round(rise / (storey or FLOOR_HEIGHT)))
+    seed = (facade_seeds(tri[first, 0, :2]) + np.where((foot > 0.5) | (not shops), FACADE_SEEDS, 0)) * SEED_STRIDE
     base = np.where(bays > 0, seed, 0.0)
     span = np.maximum(length, 1e-6)
     u = base[inverse][:, None] + np.where(
@@ -647,7 +881,7 @@ def _wall_uvs(tri: np.ndarray, fid: np.ndarray) -> np.ndarray:
     return np.stack([u, v], axis=2)
 
 
-def add_shell(walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feature: int = 0) -> None:
+def add_shell(walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feature: int = 0, shops: bool = True, storey: float | None = None) -> None:
     """Draw a placed model: its roofs (flat or sloped) into `roofs` and its walls, with facade UVs, into `walls`."""
     tri = shell.triangles.astype(np.float64)
     tri[:, :, 0] -= origin[0]
@@ -660,7 +894,7 @@ def add_shell(walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feat
         cross = np.cross(part[:, 1] - part[:, 0], part[:, 2] - part[:, 0])
         normals = cross / np.maximum(np.linalg.norm(cross, axis=1), 1e-12)[:, None]
         indices = np.arange(len(part) * 3)
-        uvs = _wall_uvs(part, shell.face[subset]).reshape(-1, 2) if builder is walls else None
+        uvs = _wall_uvs(part, shell.face[subset], shops, storey).reshape(-1, 2) if builder is walls else None
         builder.add(part.reshape(-1, 3), np.repeat(normals, 3, axis=0), indices, uvs=uvs, colour=colour, feature=feature)
 
 

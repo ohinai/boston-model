@@ -333,6 +333,9 @@ def test_a_building_rebuilt_since_the_model_was_made_keeps_its_outline():
     tall = building("w1", HOUSE, height=40.0, source="city")  # the survey says 40 m; the model's roofs are at 6 to 10 m
     _, stats = apply([tall], [as_model(house())])
     assert stats["height disagrees"] == 1 and not tall.shells
+    measured = building("w3", HOUSE, height=40.0, source="lidar")  # so does a roof measured from the 2021 lidar (lidar.py)
+    _, stats = apply([measured], [as_model(house())])
+    assert stats["height disagrees"] == 1 and not measured.shells
     guessed = building("w2", HOUSE, height=40.0, source="default")  # a guess is no reason to doubt the model
     _, stats = apply([guessed], [as_model(house())])
     assert stats["drawn"] == 1 and 6.0 < guessed.height < 10.0  # the middle of the roof (6 m at the eaves, 10 m at the ridge), not the guess
@@ -531,3 +534,137 @@ def test_the_credit_names_the_city_models_where_an_area_uses_them():
     assert tiles.CITY3D_ATTRIBUTION in tiles.attribution({"extra_sources": ["city_heights", "city3d"]})
     assert tiles.CITY3D_ATTRIBUTION not in tiles.attribution({"extra_sources": ["city_heights"]})
     assert cli._extra_sources({"extra_sources": ["city3d"]}) == ["city3d"]
+
+
+# ------------------------------------------------------------------------------- one model, several parts of the map
+
+
+def part(ident, polygon, outline="w100", source="levels", tags=None, **more):
+    """A part of the mapped building `outline`, as features.classify leaves one."""
+    b = Building(ident, polygon, more.pop("height", 10.0), more.pop("min_height", 0.0), source, more.pop("wall", "#a05a44"), more.pop("roof_colour", "#555555"), {"building:part": "yes", **(tags or {})}, part=True, **more)
+    b.part_of = outline
+    return b
+
+
+def roof_area(shell):
+    t = shell.triangles[~shell.wall[shell.face]].astype(float)
+    e, f = t[:, 1, :2] - t[:, 0, :2], t[:, 2, :2] - t[:, 0, :2]
+    return float(np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]).sum() / 2)  # in plan
+
+
+def wall_area(shell):
+    t = shell.triangles[shell.wall[shell.face]].astype(float)
+    return float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+
+
+def test_a_model_of_a_building_mapped_in_parts_is_shared_out_among_the_parts():
+    tower, podium = part("w1", box(0, 0, 12, 20), tags={"building:colour": "#223344"}, wall="#223344"), part("w2", box(12, 0, 30, 20))
+    scene, stats = apply([tower, podium], [as_model(podium_and_tower())])
+    assert stats["drawn"] == 1 and stats["shared"] == 1 and stats["absorbed"] == 0
+    assert len(tower.shells) == 1 and len(podium.shells) == 1 and tower.absorbed_by is None and podium.absorbed_by is None
+    assert roof_area(tower.shells[0]) == pytest.approx(12 * 20, rel=0.01) and roof_area(podium.shells[0]) == pytest.approx(18 * 20, rel=0.01)
+    assert tower.shells[0].triangles[:, :, 2].max() == pytest.approx(30.0, abs=1e-3) and podium.shells[0].triangles[:, :, 2].max() == pytest.approx(9.0, abs=1e-3)
+    # The tower's walls are the tower's all the way down, the podium's the podium's: 3 outer walls each, and the tower's east wall above the podium.
+    assert wall_area(tower.shells[0]) == pytest.approx((12 + 20 + 12 + 20) * 30, rel=0.02)
+    assert wall_area(podium.shells[0]) == pytest.approx((18 + 20 + 18 + 20) * 9, rel=0.02)
+    assert tower.height == pytest.approx(30.0) and podium.height == pytest.approx(9.0)  # each part's own roof, for the far view
+    assert tower.wall_colour == "#223344"  # a colour the map states for a part is the part's
+
+
+def test_a_wall_and_a_roof_that_span_two_parts_are_cut_where_the_parts_meet():
+    west, east = part("w1", box(0, 0, 5, 10)), part("w2", box(5, 0, 12, 10))
+    scene, stats = apply([west, east], [as_model(house())])  # one gabled house, its ridge along x, over both
+    assert stats["shared"] == 1
+    for b, width in ((west, 5.0), (east, 7.0)):
+        shell = b.shells[0]
+        x = shell.triangles[:, :, 0]
+        assert x.min() == pytest.approx(b.polygon.bounds[0], abs=1e-3) and x.max() == pytest.approx(b.polygon.bounds[2], abs=1e-3)
+        assert roof_area(shell) == pytest.approx(width * 10, rel=0.01)  # in plan: the two slopes over this part
+        assert wall_area(shell) == pytest.approx(2 * width * 6 + 10 * 6 + 10 * 4 / 2, rel=0.02)  # two long walls, an end wall and its gable
+    whole = building("w9", HOUSE, height=8.0)
+    apply([whole], [as_model(house())])
+    assert roof_area(west.shells[0]) + roof_area(east.shells[0]) == pytest.approx(roof_area(whole.shells[0]), rel=0.001)  # nothing lost
+
+
+def test_a_part_with_no_stated_colour_takes_the_colours_of_the_part_the_model_belongs_to():
+    big = part("w1", box(12, 0, 30, 20), wall="#aa5544", roof_colour="#333333")
+    guessed = part("w2", box(0, 0, 6, 20), wall="#00ff00", roof_colour="#00ff00")
+    assessed = part("w3", box(6, 0, 12, 20), wall="#0000ff", tags={"building:material": "glass", "building:material:source": "City of Boston property assessment (FY2026)", "roof:colour": "teal"}, roof_colour="#5d9a85")
+    apply([big, guessed, assessed], [as_model(podium_and_tower())])
+    assert (guessed.wall_colour, guessed.roof_colour) == ("#aa5544", "#333333")  # a guess gives way: no patchwork
+    assert assessed.wall_colour == "#aa5544" and assessed.roof_colour == "#5d9a85"  # the assessment's material is no mapper's tag; the roof colour is
+
+
+def test_buildings_that_are_not_parts_of_one_mapped_building_are_not_shared():
+    row = [building(f"w{i}", box(4 * i, 0, 4 * i + 4, 10), height=9.0) for i in range(3)]
+    _, stats = apply(row, [as_model(house())])
+    assert stats["shared"] == 0 and stats["absorbed"] == 2 and sum(1 for b in row if b.shells) == 1  # a row is drawn once, as before
+    mixed = [part("w1", box(12, 0, 30, 20)), part("w2", box(0, 0, 12, 20), outline="w200")]  # parts of two different buildings
+    _, stats = apply(mixed, [as_model(podium_and_tower())])
+    assert stats["shared"] == 0 and stats["absorbed"] == 1
+
+
+def test_a_part_a_fix_describes_stands_in_place_of_the_model_there():
+    base = part("w1", box(0, 0, 30, 20))
+    # A fix describes the tower from the ground: the model's tower is cut away, walls and roof.
+    fixed = part("fix:a#0", box(0, 0, 12, 20), source="override", height=31.0)
+    _, stats = apply([base, fixed], [as_model(podium_and_tower())])
+    assert stats["shared"] == 1 and not fixed.shells
+    x = base.shells[0].triangles[:, :, 0]
+    assert x.min() == pytest.approx(12.0, abs=1e-3) and base.shells[0].triangles[:, :, 2].max() == pytest.approx(9.0, abs=1e-3)
+    # A fix describes only what stands above 20 m (a lantern on the tower): the tower below it is the model's.
+    base = part("w1", box(0, 0, 30, 20))
+    raised = part("fix:a#1", box(0, 0, 12, 20), source="override", height=31.0, min_height=20.0)
+    apply([base, raised], [as_model(podium_and_tower())])
+    assert wall_area(base.shells[0]) == pytest.approx((12 + 20 + 12 + 20) * 30 + (18 + 20 + 18 + 20) * 9, rel=0.02)  # every wall stays: each starts at the ground
+    assert roof_area(base.shells[0]) == pytest.approx(18 * 20, rel=0.01)  # its roof, at 30 m, is the fix's to draw
+
+
+def test_what_the_model_has_above_a_ground_part_a_fix_describes_stays():
+    # A fix describes the foot of the tower, to 9 m (a portico under a pediment): the tower's walls go up to 9 m and stay above.
+    base = part("w1", box(0, 0, 30, 20))
+    low = part("fix:a#2", box(0, 0, 12, 20), source="override", height=9.0)
+    apply([base, low], [as_model(podium_and_tower())])
+    shell = base.shells[0]
+    assert roof_area(shell) == pytest.approx(30 * 20, rel=0.01)  # the tower's roof at 30 m starts above the part's 9 m: it stays, with the podium's
+    assert wall_area(shell) == pytest.approx((12 + 20 + 12 + 20) * 21 + (18 + 20 + 18 + 20) * 9, rel=0.02)  # the tower's walls from 9 m up, and the podium's
+    tower_walls = shell.triangles[shell.wall[shell.face] & (shell.triangles[:, :, 0].max(axis=1) <= 12.0 + 1e-3) & (shell.triangles[:, :, 0].min(axis=1) < 12.0 - 1e-3)]
+    assert tower_walls[:, :, 2].min() == pytest.approx(9.0, abs=1e-3)
+
+
+def test_a_fix_can_state_the_ground_a_model_stands_on():
+    b = building("w1", HOUSE, height=8.0, source="levels")
+    b.tags = {"building": "yes", city3d.GROUND_TAG: str(GROUND + 2.0)}
+    apply([b], [as_model(house())])
+    assert b.shells[0].triangles[:, :, 2].max() == pytest.approx(8.0, abs=1e-3)  # the ridge at 13 m, above a ground said to be at 5 m
+    # On the outline of a building mapped in parts it holds for the parts.
+    one, two = part("w1", box(0, 0, 5, 10)), part("w2", box(5, 0, 12, 10))
+    scene = Scene(buildings=[one, two])
+    scene.outlines.append(Building("w100", HOUSE, 10.0, 0.0, "levels", "#a05a44", "#555555", {"building": "yes", city3d.GROUND_TAG: str(GROUND + 2.0)}))
+    city3d.apply(scene, [as_model(house())], FLAT)
+    assert max(float(s.triangles[:, :, 2].max()) for b in (one, two) for s in b.shells) == pytest.approx(8.0, abs=1e-3)
+    assert city3d.stated_ground(building("w3", HOUSE), {}) is None
+
+
+def test_a_building_with_no_shops_marks_its_model_walls_as_it_does_raised_ones():
+    from boston_pipeline.mesh import FACADE_SEEDS, SEED_STRIDE
+
+    b = building("w1", HOUSE, height=8.0)
+    apply([b], [as_model(house())])
+    seeds = []
+    for shops in (True, False):
+        walls, roofs = MeshBuilder("building_walls", uvs=True, colours=True, features=True), MeshBuilder("building_roofs", colours=True, features=True)
+        city3d.add_shell(walls, roofs, b.shells[0], np.array([0.0, 0.0]), WALL, ROOF, shops=shops)
+        u = walls.finish().uvs[:, 0]
+        seeds.append(np.floor(u[u > 0] / SEED_STRIDE))
+    assert (seeds[0] < FACADE_SEEDS).all() and (seeds[1] >= FACADE_SEEDS).all()
+
+
+def test_the_walls_of_a_model_have_a_height_of_their_own_for_counting_storeys():
+    b = building("w1", HOUSE, height=40.0, source="default")
+    apply([b], [as_model(house())])
+    assert city3d.wall_rise(b.shells) == pytest.approx(6.0, abs=0.01)  # the eaves: the gables above them start higher up
+    tower, podium = part("w1", box(0, 0, 12, 20)), part("w2", box(12, 0, 30, 20))
+    apply([tower, podium], [as_model(podium_and_tower())])
+    assert city3d.wall_rise(tower.shells) == pytest.approx(30.0, abs=0.01) and city3d.wall_rise(podium.shells) == pytest.approx(9.0, abs=0.01)
+    assert city3d.wall_rise(()) is None

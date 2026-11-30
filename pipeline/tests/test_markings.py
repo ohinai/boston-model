@@ -397,3 +397,65 @@ def test_a_built_tile_has_a_paint_layer_just_above_the_road(tmp_path):
     build(bare, [(0, 0)], tmp_path / "bare", {"name": "Test"}, None)
     names = {mesh["name"] for mesh in _read_glb(tmp_path / "bare" / "tiles" / "0_0.glb")["meshes"]}
     assert "roads" in names and "markings" not in names
+
+
+# --- the centre line of a bike path ---------------------------------------------------------------------------------
+def _cycleway(ident="w50", points=((0.0, 0.0), (100.0, 0.0)), width=4.0, kind="cycleway", **tags):
+    return Way(ident, LineString(points), kind, "path", width, None, {"highway": kind, **tags})
+
+
+def _path_paint(*ways):
+    scene = Scene()
+    scene.ways = list(ways)
+    paint = markings.plan(scene, PolygonIndex([]))
+    return paint, unary_union(paint.path_polygons) if paint.path_polygons else None
+
+
+def test_a_bike_path_is_marked_only_where_the_data_says_so():
+    paint, _ = _path_paint(_cycleway(), _cycleway("w51", ((0.0, 10.0), (100.0, 10.0)), lane_markings="no"))
+    assert paint.path_polygons == []
+    paint, _ = _path_paint(_cycleway(lane_markings="yes"))
+    assert paint.path_polygons and set(paint.path_colours) == {YELLOW}
+    assert paint.polygons == []  # not on the road layer: it is clipped to the path surface instead
+
+
+def test_the_path_line_is_dashed_narrow_and_down_the_middle():
+    paint, marks = _path_paint(_cycleway(lane_markings="yes"))
+    x0, y0, x1, y1 = marks.bounds
+    assert abs(y0 + y1) < 1e-6 and y1 - y0 == pytest.approx(markings.PATH_LINE)
+    assert 0.0 <= x0 and x1 <= 100.0
+    lengths = sorted({round(p.bounds[2] - p.bounds[0], 2) for p in paint.path_polygons})
+    assert lengths == [markings.PATH_DASH]
+    starts = sorted(p.bounds[0] for p in paint.path_polygons)
+    assert len(starts) == int((100.0 + markings.PATH_GAP) // (markings.PATH_DASH + markings.PATH_GAP))
+    assert np.diff(starts) == pytest.approx(markings.PATH_DASH + markings.PATH_GAP)
+
+
+def test_the_path_line_follows_a_stated_stretch_and_skips_what_it_must():
+    paint, marks = _path_paint(_cycleway(lane_markings="yes", **{"lane_markings:from": "40", "lane_markings:to": "70"}))
+    assert 40.0 <= marks.bounds[0] and marks.bounds[2] <= 70.0
+    for way in (
+        _cycleway(lane_markings="yes", width=1.5),  # too narrow for two bicycles
+        Way("w52", LineString([(0.0, 0.0), (100.0, 0.0)]), "cycleway", "path", 4.0, None, {"lane_markings": "yes"}, bridge=True),
+        Way("w53", LineString([(0.0, 0.0), (100.0, 0.0)]), "footway", "path", 4.0, None, {"highway": "footway", "lane_markings": "yes"}),
+    ):
+        assert _path_paint(way)[0].path_polygons == []
+
+
+def test_a_built_tile_paints_the_path_line_just_above_the_path(tmp_path):
+    scene = Scene()
+    scene.ways = [_cycleway(points=((10.0, 128.0), (250.0, 128.0)), lane_markings="yes")]
+    build(scene, [(0, 0)], tmp_path, {"name": "Test"}, None)
+    document = _read_glb(tmp_path / "tiles" / "0_0.glb")
+    layers = {mesh["name"]: mesh["primitives"][0] for mesh in document["meshes"]}
+    assert "markings" in layers and "paths" in layers
+    positions, triangles = _mesh_data(tmp_path / "tiles" / "0_0.glb", document, layers["markings"])
+    assert positions[:, 1].max() == pytest.approx(MARK_LIFT, abs=1e-4)
+    assert (-positions[:, 2]).min() >= 128.0 - markings.PATH_LINE / 2 - 1e-3 and (-positions[:, 2]).max() <= 128.0 + markings.PATH_LINE / 2 + 1e-3
+    corners = positions[triangles]
+    assert (np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])[:, 1] > 0).all()
+    # The same path without the tag has no paint layer.
+    bare = Scene()
+    bare.ways = [_cycleway(points=((10.0, 128.0), (250.0, 128.0)))]
+    build(bare, [(0, 0)], tmp_path / "bare", {"name": "Test"}, None)
+    assert "markings" not in {mesh["name"] for mesh in _read_glb(tmp_path / "bare" / "tiles" / "0_0.glb")["meshes"]}

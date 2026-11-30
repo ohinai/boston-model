@@ -583,3 +583,155 @@ def test_the_toilet_nodes_inside_a_building_are_not_drawn(tmp_path):
     glb = tmp_path / "tiles" / "0_0.glb"
     layers = {mesh["name"] for mesh in _read_glb(glb)["meshes"]}
     assert "furniture" not in layers  # nothing was drawn for it
+
+
+# --- a classical bandstand, a carousel and a lone stand of bleachers --------------------------------------------------------------
+def _temple_bandstand(radius=4.0, height=9.0, **tags):
+    ring = [(100.0 + radius * math.cos(2 * math.pi * k / 52), 100.0 + radius * math.sin(2 * math.pi * k / 52)) for k in range(52)]
+    tags = {"leisure": "bandstand", "building": "temple", "historic": "monument", **tags}
+    return Building("w29576185", Polygon(ring), height, 0.0, "height", "#aaaaaa", "#bbbbbb", tags)
+
+
+def _column_top(radius, total):
+    """Where a classical bandstand's columns end, from its proportions."""
+    style = playgrounds.CLASSICAL
+    ring = style["colonnade"] * radius
+    spring = total - style["finial"] - style["dome"] * (ring + 0.1) * math.sin(math.radians(78))
+    return spring - style["entablature"] * ring
+
+
+def _stand_on(mesh, x, y, below=2.5):
+    """The height a walker stands at over (x, y): the highest level face of the mesh there under `below` (what is higher is over the
+    walker's head), 0 on open ground."""
+    v = _enu(mesh)
+    tri = v[np.asarray(mesh.indices).reshape(-1, 3)]
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    flat = (np.abs(area) > 1e-9) & (np.ptp(tri[:, :, 2], axis=1) < 1e-4) & (tri[:, 0, 2] < below)
+    a, b, c, area = a[flat], b[flat], c[flat], area[flat]
+    u = ((b[:, 0] - x) * (c[:, 1] - y) - (c[:, 0] - x) * (b[:, 1] - y)) / area
+    w = ((c[:, 0] - x) * (a[:, 1] - y) - (a[:, 0] - x) * (c[:, 1] - y)) / area
+    inside = (u >= -1e-9) & (w >= -1e-9) & (u + w <= 1 + 1e-9)
+    return float(a[inside][:, 2].max()) if inside.any() else 0.0
+
+
+def test_a_bandstand_is_classical_when_its_tags_say_a_temple_or_classical():
+    assert playgrounds.classical({"leisure": "bandstand", "building": "temple"})
+    assert playgrounds.classical({"leisure": "bandstand", "building": "yes", "bandstand": "classical"})
+    assert not playgrounds.classical({"leisure": "bandstand", "building": "yes"})
+    assert not playgrounds.classical({"building": "temple"})  # a church is not a bandstand
+    handled, walls, roofs = _draw(_temple_bandstand())
+    assert handled
+
+
+def test_the_classical_bandstand_is_a_domed_colonnade_on_a_podium_with_a_height_from_the_data():
+    style = playgrounds.CLASSICAL
+    handled, walls, roofs = _draw(_temple_bandstand(radius=5.2), _ctx(_path_toward(0.0)[0]))
+    w, r = _enu(walls.finish()), _enu(roofs.finish())
+    assert r[:, 2].max() == pytest.approx(9.0, abs=0.02)  # the stated height, to the dome's top
+    assert w[:, 2].min() >= -1e-6
+    centre = np.array([100.0, 100.0])
+    floor, risers, step = playgrounds.classical_steps(9.0)
+    assert floor == pytest.approx(0.196 * 9.0) and step < 0.2  # the podium's share of the height, measured on the Parkman Bandstand
+    shafts = w[(w[:, 2] > floor + 0.3) & (w[:, 2] < _column_top(5.2, 9.0) - 0.2)]  # the shafts' tops, under their capitals
+    ring = np.hypot(*(shafts[:, :2] - centre).T)
+    assert len(shafts) and abs(ring.max() - style["colonnade"] * 5.2) < 0.4 and abs(ring.min() - style["colonnade"] * 5.2) < 0.4  # a ring of columns inside the podium's edge
+    low = w[(w[:, 2] > 0.01) & (w[:, 2] < floor - 0.01) & (w[:, 1] < 99.0)]  # the podium on the side away from the stair (the path, and so the stair, lies to the north)
+    assert len(low) and np.hypot(*(low[:, :2] - centre).T).max() < 5.2 + 0.15  # a plain wall with a base course and a cap: no steps all round
+    assert _stand_on(walls.finish(), 100.0, 100.0 - 5.0) == pytest.approx(floor, abs=1e-3) and _stand_on(walls.finish(), 100.0, 100.0 - 5.6) == 0.0
+    assert np.hypot(*(r[:, :2] - centre).T).max() < style["colonnade"] * 5.2 + 0.2  # the dome springs from the columns' ring
+    assert len(walls.finish().indices) // 3 + len(roofs.finish().indices) // 3 < 2600
+
+
+def test_the_classical_bandstand_is_climbed_by_one_stair_on_the_stated_side_and_entered_between_its_columns():
+    style = playgrounds.CLASSICAL
+    floor, risers, step = playgrounds.classical_steps(9.86)
+    assert floor == pytest.approx(1.93, abs=0.01) and risers == 11  # what the lidar measures on the Parkman Bandstand
+    centre = np.array([100.0, 100.0])
+    half, front, nose = (share * 5.2 for share in style["landing"])
+    for heading, out in ((0.0, (0.0, 1.0)), (90.0, (1.0, 0.0))):  # `direction` says which side the stair is on, whatever path is near
+        _, walls, _ = _draw(_temple_bandstand(radius=5.2, height=9.86, direction=str(heading)), _ctx(_path_toward(200.0)[0]))
+        mesh = walls.finish()
+        w = _enu(mesh)
+        out, right = np.array(out), np.array([out[1], -out[0]])
+        radial = np.hypot(*(w[:, :2] - centre).T)
+        stair = w[(radial > 5.2 + 0.2) & (w[:, 2] > 0.01) & (w[:, 2] < floor + 0.5)]  # everything raised outside the podium, under the cornice, is the stair
+        along, across = (stair[:, :2] - centre) @ out, (stair[:, :2] - centre) @ right
+        assert along.min() > 0.0 and along.max() == pytest.approx(nose, abs=0.05)  # all of it on that side
+        assert np.abs(across).max() == pytest.approx(style["flight"] * 5.2, abs=0.05)  # a flight down to either side
+        # A walker's way up: from the ground beyond a flight's foot, along the flight to the landing, then in to the platform.
+        for side in (-1, 1):
+            way = [centre + out * 5.6 + right * side * c for c in np.arange(style["flight"] * 5.2 + 0.3, 0.0, -0.05)]
+            way += [centre + out * a for a in np.arange(5.6, 4.0, -0.05)]
+            heights = [_stand_on(mesh, *point) for point in way]
+            assert heights[0] == 0.0 and heights[-1] == pytest.approx(floor, abs=1e-3)
+            rises = np.diff(heights)
+            assert rises.min() >= -1e-6 and rises.max() < 0.2  # never down, never a riser a walker cannot take
+        assert _stand_on(mesh, *(centre + out * (front - 0.4))) == pytest.approx(floor - 2 * step, abs=1e-3)  # the landing, two steps under the platform
+    # Between two columns a walker (radius 0.3 m) fits, and a bay, not a column, faces the stair.
+    ring = style["colonnade"] * 5.2
+    rc = max(0.17, 0.062 * ring)
+    assert 2 * ring * math.sin(math.pi / 12) - 2 * 1.35 * rc > 1.2
+    shafts = w[(w[:, 2] > floor + 0.3) & (w[:, 2] < _column_top(5.2, 9.86) - 0.2)]
+    bearings = np.degrees(np.arctan2(shafts[:, 0] - 100.0, shafts[:, 1] - 100.0)) % 360
+    assert len(shafts) > 0
+    assert np.abs((bearings - 90.0 + 180) % 360 - 180).min() > 8.0  # nothing of a column on the stair's axis (east, the last drawn)
+
+
+def test_a_classical_bandstand_in_a_tile_does_not_become_a_box(tmp_path):
+    scene = _scene()
+    scene.buildings.append(_temple_bandstand())
+    build(scene, [(0, 0)], tmp_path, {"name": "Test"}, None)
+    glb = tmp_path / "tiles" / "0_0.glb"
+    document = _read_glb(glb)
+    layers = {mesh["name"]: mesh["primitives"][0] for mesh in document["meshes"]}
+    walls, _ = _mesh_data(glb, document, layers["building_walls"])
+    assert walls[:, 1].max() < 7.6  # the columns, the entablature: no 9 m box
+    roofs, _ = _mesh_data(glb, document, layers["building_roofs"])
+    assert roofs[:, 1].max() == pytest.approx(9.0, abs=0.1)
+
+
+def _carousel(radius=4.4, **tags):
+    ring = [(100.0 + radius * math.cos(2 * math.pi * k / 20), 100.0 + radius * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+    tags = {"building": "yes", "attraction": "carousel", "tourism": "attraction", **tags}
+    return Building("w814732156", Polygon(ring), 12.0, 0.0, tags.pop("source", "default"), "#aaaaaa", "#bbbbbb", tags)
+
+
+def test_a_carousel_is_a_low_round_pavilion_with_a_striped_canopy_not_a_12_m_block():
+    assert playgrounds.open_structure(_carousel()) == "carousel"
+    assert playgrounds.open_structure(_carousel(attraction=None)) is None
+    handled, walls, roofs = _draw(_carousel())
+    assert handled
+    w, r = _enu(walls.finish()), _enu(roofs.finish())
+    assert w[:, 2].max() < playgrounds.CAROUSEL["eave"] and r[:, 2].max() == pytest.approx(5.9, abs=0.25)
+    body, roof = playgrounds._Parts(), playgrounds._Parts()
+    playgrounds.carousel(body, roof, 0.0, 0.0, 4.4)
+    assert len({tuple(c[0]) for c in roof._c}) >= 3  # two stripe colours, the ceiling and the finial
+    assert np.hypot(*(r[:, :2] - np.array([100.0, 100.0])).T).max() < 4.4 + 0.6
+    built = _carousel()
+    built.height, built.height_source = 7.0, "height"
+    _, _, roofs = _draw(built)
+    assert _enu(roofs.finish())[:, 2].max() == pytest.approx(7.0, abs=0.05)  # a stated height is the total
+
+
+def _stand(front_x=0.0):
+    corners = [(100.0, 100.0), (110.0, 100.0), (110.0, 104.0), (100.0, 104.0)]
+    return Building("w846596395", Polygon(corners), 12.0, 0.0, "default", "#aaaaaa", "#bbbbbb", {"building": "yes", "leisure": "bleachers", "covered": "no"})
+
+
+def test_lone_bleachers_are_rows_of_seats_rising_from_the_nearest_pitch():
+    stand = _stand()
+    assert playgrounds.open_structure(stand) == "bleachers"
+    stand.tags["stand"] = "terrace"
+    assert playgrounds.open_structure(stand) is None  # stadium.py's own
+    stand = _stand()
+    pitch = Area("w9", box(100, 120, 110, 140), {"leisure": "pitch", "sport": "baseball"})
+    ctx = SimpleNamespace(scene=Scene(areas={"green": [pitch]}), ways_tree=STRtree([]))
+    handled, walls, _ = _draw(stand, ctx)
+    assert handled
+    w = _enu(walls.finish())
+    assert w[:, 2].max() < 3.6  # about 2.4 m of seats plus a 0.9 m rail, not 12 m
+    north = w[(w[:, 1] > 103.0) & (w[:, 2] > 0.3)]  # the pitch is north: the front row is there, so the back (south) is highest
+    south = w[(w[:, 1] < 101.0) & (w[:, 2] > 0.3)]
+    assert south[:, 2].max() > north[:, 2].max()
+    assert {0.4, 0.8, 1.2, 1.6, 2.0} <= {round(float(z), 1) for z in w[:, 2]}  # rows of 0.4 m
