@@ -158,15 +158,20 @@ this page in the same pull request.
 ### USGS 3DEP lidar point cloud, 2021: measured heights
 
 - **Used for:** the `pilot` and `boston` areas (the word `lidar` in `extra_sources` in `areas.toml`). The height of every tree
-  it can measure, and the roof height of buildings no other source gives one (the park kiosks, pavilions and sheds that stood
-  12 m tall). Read once by `boston-pipeline lidar <area>` (`pipeline/boston_pipeline/lidar.py`; `pip install -e "./pipeline[lidar]"`
-  for the LAZ reader) into two small tables, `measured/tree_heights.csv` and `measured/building_heights.csv`, which are
+  it can measure, the crown width of every tree that stands clear of its neighbours, and the roof height of buildings: those
+  no other source gives a height (the park kiosks, pavilions and sheds that stood 12 m tall), those known only by a count of
+  storeys, and those rebuilt since the City's survey of 2010. It also settles which is right where the City's 3D model of a
+  building and the height stated for it disagree. Read once by `boston-pipeline lidar boston`
+  (`pipeline/boston_pipeline/lidar.py` and `crowns.py`; `pip install -e "./pipeline[lidar]"` for the LAZ reader) into three
+  tables, `measured/tree_heights.csv`, `measured/crown_widths.csv` and `measured/building_heights.csv`, which are
   committed: a build, and the site's publish run, cannot download the point cloud, so they read the tables. Measured by hand
   from the same returns, with the numbers in each fix's `why`: the Soldiers and Sailors Monument (25.2 m), the Parkman
   Bandstand (podium, colonnade, dome and stair), the Washington statue in the Public Garden (8.5 m, not the 11.6 m it is
-  tagged), the Brewer Fountain (6.7 m, its two basins and its pool) and the Massachusetts State House: its dome (a sphere of
+  tagged), the Brewer Fountain (6.7 m, its two basins and its pool), the Massachusetts State House: its dome (a sphere of
   7.2 m radius on a drum, 37.9 m to its top where OpenStreetMap had 32 m), lantern and finial (46.8 m), the levels of its
-  portico, and the ground its front stands on.
+  portico, and the ground its front stands on; and ten more monuments of the Common, the Public Garden and the State House
+  grounds (`fixes/*/monument-heights.toml` and the entries beside them: the Hooker statue 8.7 m, the Beacon Hill Eagle
+  Monument 17.4 m, the Ether Monument 7.7 m where it is tagged 12 m, and others).
 - **What:** "MA_CentralEastern_2021_B21", USGS 3D Elevation Program, quality level 2, collected 20 March to 24 April 2021
   (leaves off), published 13 October 2022. One LAZ file per 1.5 km tile (LAS 1.4, point format 6; about 13 returns per m2),
   NAD83(2011) / UTM zone 19N, heights NAVD88 (GEOID18), metres. Classified by the contractor: ground (2), building (6), bridge
@@ -178,26 +183,50 @@ this page in the same pull request.
   comprehension and compliance of the USGS Standard Disclaimer" and asks that "Acknowledgement of the originating agencies
   would be appreciated in products derived from these data". Credit: USGS 3D Elevation Program.
 - **Access:** tiles are listed by the [TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/products) (dataset "Lidar Point
-  Cloud (LPC)") and served from rockyweb.usgs.gov. Four tiles cover the pilot, 572 MB, kept in `data/lidar/`. The server
-  refuses a second connection and gives about 100 KB/s, so the command downloads one tile at a time and resumes.
+  Cloud (LPC)") and served from rockyweb.usgs.gov. Four tiles cover the pilot (572 MB) and 24 the `boston` area (3.2 GB),
+  kept in `data/lidar/`. The server refuses a second connection and gives about 100 KB/s, so the command downloads one tile
+  at a time and resumes.
+- **Registration.** The survey's returns lie about 0.3 m east and 0.85 m south of where the map and the tree inventories put
+  things (NAD83(2011) against the WGS84 positions they use, which the world frame treats as one): the median offset of the
+  crown's top from the mapped point of 1,163 lone inventory trees, borne out by 250 OpenStreetMap trees and the monuments
+  measured by hand. Every return is moved by that much before anything is measured.
 - **How a tree is measured.** The ground is the ground returns in 1 m cells; a tree's height is the second-highest
   vegetation return within 2 m of its mapped position above the median ground within 2.5 m of the trunk. Set aside, and so
   still estimated: fewer than 6 returns above 2 m (574 in the pilot), under or against a roof (455), no ground returns (170),
   hidden under a taller mapped neighbour (116), taller than the trunk the inventory measured can carry (4 m + 0.8 m per
-  centimetre: 127), taller than its genus grows (19), under a bridge (2). 4,146 of the pilot's 5,609 trees are measured.
-  Against the estimates they replace, measured heights are 0.2 m lower in the median, 3.9 m lower at the 10th percentile and
-  4.2 m higher at the 90th.
-- **How a roof is measured.** The median of the building-class returns inside the outline shrunk by 0.5 m, above the median
-  ground in a ring 0.5 to 3 m outside it; at least 25 returns and 2 per m2. Against the City of Boston's surveyed height for
-  2,508 pilot buildings that have both, it is 0.1 m higher in the median and within 1.5 m for 88%. Only a building still at a
-  guessed height takes it: 71 in the pilot, their median 5.6 m where the guess was 12 m.
+  centimetre: 127), taller than its genus grows (19), under a bridge (2). 27,179 of the 35,161 trees of `boston` are
+  measured. Against the estimates they replace, the pilot's measured heights are 0.2 m lower in the median, 3.9 m lower at
+  the 10th percentile and 4.2 m higher at the 90th.
+- **How a crown is measured.** Only for a tree with a measured height. Its returns above a quarter of its height are cut
+  into 24 sectors round the trunk; in each the crown reaches as far as the returns go on without a gap of 1.5 m, and stops
+  where another tree's share of the returns begins (mapped or not), where the canopy dips and rises again, or at a wall. The
+  width is that of the circle the sectors that end in open air make. Only a crown with two thirds of its edge in open air
+  is kept: 6,208 trees, the ones that stand alone. Against the 286 crowns of `boston` that were measured in the aerial
+  photograph of July 2023, the lidar's crown differs by 1.8 m in the median and the estimate from species and trunk by
+  2.0 m (in the pilot, 77 trees: 1.0 m against 1.6 m). The build does not take a crown under 0.3 or over 1.5 of the tree's
+  height, or a weeping tree's: 5,716 trees take one.
+- **How a roof is measured.** A roof's height is the median of the contractor's building-class returns inside the footprint
+  shrunk by 0.5 m, above the median measured ground in a ring 0.5 to 3 m outside the wall; at least 2 returns per m2. Where
+  under 25 building-class returns exist, the other returns above 2 m stand in (an unclassified shed); a roof above 6 m made
+  mostly of non-building returns is a tree or a crane and is set aside. Buildings with a pitched `roof:shape` are not
+  measured. Every flat-roofed building or part on the ground of 12 m2 or more is measured, 23,532 in `boston`. Against the
+  City's 2010 survey the median is within 1.5 m for 91% of 14,509 buildings, against the Town of Brookline's footprints for
+  76% of 4,512, against OpenStreetMap `height` for 56% of 951.
+- **Which roofs the build takes.** A building at a guessed height or with only a count of storeys (3,463 in `boston`;
+  not where the roof is under half or over twice what the storeys give). A whole building the City surveyed in 2010 whose
+  roof now stands more than 3 m and a quarter above the highest roof the survey found (165: rebuilt or built on; looked at
+  on the MassGIS photograph of 2021 for ten of them, each a new row or a building as tall as its neighbours by its shadow),
+  or, where no 3D model is drawn for it, nearly all of whose roof lies that far below the lowest (19). Never a height a
+  mapper or a fix states, or the Town's: where those and the lidar differ widely (some 450 buildings) the lidar is usually
+  the newer or the better measurement, but not always (a tower still a podium in 2021, a mapped height that is newer than
+  the survey), so they are left as stated; `boston-pipeline lidar boston --details FILE` lists them.
 - **What is wrong with it.** It is leaf-off: a bare broadleaf crown returns from its twigs, so its top can read a little
   low. No tree in the data carries an independently surveyed height to measure that against, so it is not quantified; treat
   heights as good to about a metre, low if anything. It is 2021: a tree planted or cut since is wrong (the trunk rule catches
   the saplings; a fix's `height` overrules a measurement). A tree under another's crown that the data does not map is given
-  the taller tree's height. Only the `pilot` area is measured so far: `boston` needs on the order of 40 more tiles (an
-  estimate from the area, 5 to 7 GB).
-- **Also in the cloud, not used yet:** crown widths (an isolated crown's extent), the ground itself (terrain), and the heights
+  the taller tree's height. A crown is measured bare, so it reads about half a metre narrower than in leaf, and only for
+  a tree that stands alone: in a row or a grove the crowns run into each other and the width stays an estimate.
+- **Also in the cloud, not used yet:** the ground itself (terrain), pitched roofs (eaves and ridges), and the heights
   of lamps, flagpoles and other monuments.
 
 ## Planned

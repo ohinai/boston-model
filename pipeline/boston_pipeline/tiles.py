@@ -729,23 +729,23 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
         if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
             storey = storey_height(building.tags, wall_rise(building.shells) or building.height)  # the model's walls, not a stated height
             for shell in building.shells:
-                add_shell(walls, roofs, shell, origin, wall, roof, feature=index, shops=building.shops, storey=storey)
+                add_shell(walls, roofs, shell, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey)
             for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
-                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True, shops=building.shops, storey=storey)
+                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey)
                 add_flat(roofs, piece, building.height, origin, roof, feature=index)
             continue
         if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
-            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index, shops=building.shops, storey=storey)
+            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey)
             continue
         # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
         pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
         if pitched is None:
-            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, storey=storey)
+            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey)
             add_flat(roofs, building.polygon, building.height, origin, roof, feature=index)
         else:
             if pitched.eave - building.min_height > 0.05:  # a spire starts where the part below it ends
                 under_roof = storey_height(building.tags, pitched.eave - building.min_height)  # the storeys are below the eaves
-                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, storey=under_roof)
+                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=under_roof)
             add_roof(walls, roofs, building, pitched, origin, feature=index)
         if building.min_height > 0.5:
             underside = colour_bytes(building.wall_colour, 0.6)

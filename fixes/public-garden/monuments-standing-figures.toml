@@ -8,9 +8,9 @@ at = [42.35256, -71.06909]
 set = { artwork_type = "statue" }
 
 ["n4074813882"]
-why = "The node's own wikipedia tag is 'Statue of Charles Sumner (Boston)'; tagged only as a generic sculpture."
+why = "The node's own wikipedia tag is 'Statue of Charles Sumner (Boston)'; tagged only as a generic sculpture. Its height is measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 2.21 m (median of 1,242 ground returns 4 to 9 m out); the returns on the axis, 0.9 m south of the node, are a pedestal top at 2.3 to 2.5 m (9 returns), a gap, and three returns for the figure at 5.00, 5.00 and 4.60 m; the next higher returns are tree crowns at 5.5 m and above, 3 m or more off the axis. Height 5.0. The figure rests on only three returns (a head is a small target), two of them equal."
 at = [42.35241, -71.06983]
-set = { artwork_type = "statue" }
+set = { artwork_type = "statue", height = "5.0" }
 
 ["n7610246670"]
 why = "The node's own wikipedia tag is 'Statue of Wendell Phillips'; tagged only as a generic sculpture."

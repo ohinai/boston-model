@@ -117,6 +117,8 @@ def far_wall_colour(wall: str, floors: int) -> np.ndarray:
     This is the far tint in web/src/facade.ts (`farColour`, from `farWall` and `share`), worked out the same way:
     brick (reddish) is brick and mortar, a cool tall wall is glass, other tall walls are ribbon windows, the rest is
     stone, and each is darkened by the dark share of its windows. Keep the two in step.
+    The tint is of the wall above the shop fronts: a ground floor, with or without one, is a storey in the average of many, so
+    whether a wall has a shop front (web/src/facade.ts `fShopFront`) changes nothing here.
     """
     floors = 0 if floors > MAX_STOREYS else floors  # the shader reads a wall of more than 62 storeys as of unknown height
     key = (wall, floors)

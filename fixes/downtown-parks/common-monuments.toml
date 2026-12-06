@@ -6,9 +6,9 @@ at = [42.35547, -71.06641]
 set = { memorial = "column", height = "25.2" }
 
 ["n7610330937"]
-why = "The Victory monument (granite) is mapped twice at the same spot, 0.1 m apart: this named node, and an unnamed node tagged memorial=obelisk (n12883597563), so the model drew a 9 m block and a 6 m obelisk through each other. The two are one monument. The form (an obelisk) comes from the unnamed node; this fix keeps the named one and gives it that form."
+why = "The Victory monument (granite) is mapped twice at the same spot, 0.1 m apart: this named node, and an unnamed node tagged memorial=obelisk (n12883597563), so the model drew a 9 m block and a 6 m obelisk through each other. The two are one monument. The form (an obelisk) comes from the unnamed node; this fix keeps the named one and gives it that form. Its height is measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 9.54 m (median of 2,658 ground returns 4 to 9 m out); the returns on the axis, 1.0 m south of the node, show a base at 2.5 to 3 m and then the tapering shaft, thinning upward, to a top of 15 returns above 7.0 m, the highest 7.89, 7.84, 7.83, 7.81 and 7.79 m; no return of any class higher within 2.5 m. Height 8.0 (the highest return and 0.1 m for a point a pulse can miss)."
 at = [42.35428, -71.06441]
-set = { memorial = "obelisk" }
+set = { memorial = "obelisk", height = "8.0" }
 
 ["n12883597563"]
 why = "Duplicate of the named Victory monument (n7610330937), 0.1 m away; its obelisk form is now on the named node. See that entry."

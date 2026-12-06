@@ -177,17 +177,103 @@ def test_no_table_changes_nothing():
     assert tree.tags == {"natural": "tree"}
 
 
-def way(ident, **tags):
-    return {"type": "way", "id": ident, "tags": {"building": "yes", **tags}, "geometry": []}
+def way(ident, size=1.0, **tags):
+    """A building way of `size` degrees-ish: a square about 11 m x 8 m near the origin of the frame, so it has a centroid."""
+    lon, lat = -71.0700, 42.3550
+    return {"type": "way", "id": ident, "tags": {"building": "yes", **tags}, "geometry": [
+        {"lon": lon, "lat": lat}, {"lon": lon + 0.0001 * size, "lat": lat}, {"lon": lon + 0.0001 * size, "lat": lat + 0.0001 * size},
+        {"lon": lon, "lat": lat + 0.0001 * size}, {"lon": lon, "lat": lat}]}
 
 
-def test_a_measured_roof_goes_only_to_a_building_with_no_height_of_its_own():
-    elements = [way(1), way(2, height="30"), way(3, **{"building:levels": "4"}), way(4, min_height="3"), way(5), {"type": "node", "id": 6, "tags": {}}]
-    out, given = lidar.apply_buildings(elements, {"w1": 6.5, "w2": 9.0, "w3": 9.0, "w4": 9.0, "n6": 3.0})
-    assert given == 1
-    assert out[0]["tags"]["height"] == "6.5" and out[0]["tags"]["height:source"] == HEIGHT_FROM_LIDAR
-    assert [o["tags"].get("height") for o in out[1:5]] == ["30", None, None, None]
+def row_for(element, height):
+    from boston_pipeline.brookline import _building_shape
+
+    centre = _building_shape(element).centroid
+    return (round(centre.x, 2), round(centre.y, 2), height)
+
+
+def test_the_building_table_holds_a_position_and_round_trips_sorted_by_id(tmp_path):
+    footprint = box(0, 0, 20, 12)
+    slab = np.meshgrid(np.arange(0.2, 20, 0.5), np.arange(0.2, 12, 0.5))
+    x, y = slab[0].ravel(), slab[1].ravel()
+    cloud = stack(ground(-10, -10, 30, 22), (x, y, np.full(len(x), 17.4), np.full(len(x), 6)))
+    survey = survey_of(cloud, [lidar.Tree("t", -8.0, -8.0)], [lidar.Footprint("w9", footprint), lidar.Footprint("w10", box(2, 2, 12, 10))])
+    measured, _ = survey.buildings()
+    assert {r.id: (r.x, r.y) for r in measured} == {"w9": (10.0, 6.0), "w10": (7.0, 6.0)}
+    path = tmp_path / "b.csv"
+    lidar.write_buildings(path, measured)
+    assert b"\r" not in path.read_bytes()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "id,x,y,height,returns,built,top" and lines[1].startswith("w10,7.00,6.00,7.4,") and lines[2].startswith("w9,10.00,6.00,7.4,")
+    assert lidar.read_buildings(path)["w9"] == (10.0, 6.0, 7.4)
+    assert lidar.read_tops(path) == {}  # no percentiles were asked for: the table has no tops
+    measured, _ = survey.buildings((50, lidar.TOP_PERCENTILE))
+    lidar.write_buildings(path, measured)
+    assert lidar.read_tops(path) == {"w9": 7.4, "w10": 7.4}  # both roofs are of building-class returns, and flat
+    path.write_text("\n".join(["id,x,y,height,returns,built,top", "w1,0,0,3.1,509,0,3.4", "w2,0,0,9.0,400,400,11.5", ""]), encoding="utf-8")
+    assert lidar.read_tops(path) == {"w2": 11.5}  # w1: a yard's returns standing in for a roof
+    path.write_text("\n".join(["id,height,returns", "w1,8.5,40", ""]), encoding="utf-8")
+    assert lidar.read_tops(path) == {} and lidar.read_tops(tmp_path / "absent.csv") == {}
+
+
+def test_every_building_on_the_ground_is_measured_not_only_a_guessed_one(tmp_path):
+    # The command measures what the scene holds: a surveyed or mapped height is no reason to leave a building out.
+    scene = classify([way(1, height="30"), way(2, **{"building:levels": "4"}), way(3), way(4, min_height="6", height="9"), way(5, **{"roof:shape": "gabled"})])
+    on_ground = [b for b in scene.buildings if b.min_height < 0.5 and b.roof is None]
+    assert {b.id for b in on_ground} == {"w1", "w2", "w3"}
+    assert {b.height_source for b in on_ground} == {"height", "levels", "default"}
+
+
+def test_a_measured_roof_replaces_a_guess_or_a_count_of_storeys_and_nothing_else():
+    elements = [
+        way(1), way(2, **{"building:levels": "3"}), way(3, height="30"), way(4, min_height="3"), way(5, **{"building:levels": "3", "height": "40", "height:source": "City of Boston building roof breaks (2010 survey)"}),
+        way(6, **{"building:levels": "3"}), way(7), {"type": "node", "id": 8, "tags": {}},
+    ]
+    elements[5]["patched"] = ["building:levels"]  # a fix gave this building its storeys
+    elements[6]["patched"] = ["building:colour"]  # a fix that only coloured it does not stop the measurement
+    table = {f"w{i}": row_for(elements[i - 1], 11.0) for i in range(1, 8)} | {"n8": (0.0, 0.0, 3.0)}
+    out, counts = lidar.apply_buildings(elements, table)
+    assert counts["given"] == {"default": 2, "levels": 1} and counts["set_aside"] == {}
+    assert [o["tags"].get("height") for o in out[:7]] == ["11.0", "11.0", "30", None, "40", None, "11.0"]
+    assert out[0]["tags"]["height:source"] == HEIGHT_FROM_LIDAR and out[1]["tags"]["building:levels"] == "3"  # the storeys stay: the windows count them
     assert elements[0]["tags"].get("height") is None  # the input is not changed
+
+
+def test_a_row_for_a_building_that_has_moved_is_ignored():
+    element = way(1)
+    x, y, height = row_for(element, 9.0)
+    out, counts = lidar.apply_buildings([element], {"w1": (x + 2.5, y, height)})
+    assert counts["given"]["default"] == 1 and out[0]["tags"]["height"] == "9.0"
+    out, counts = lidar.apply_buildings([element], {"w1": (x + 3.5, y, height)})
+    assert counts["given"]["default"] == 0 and counts["set_aside"] == {"moved": 1} and "height" not in out[0]["tags"]
+
+
+def test_a_table_of_the_older_form_without_positions_still_applies(tmp_path):
+    path = tmp_path / "b.csv"
+    path.write_text("\n".join(["id,height,returns", "w1,8.5,40", ""]), encoding="utf-8")
+    table = lidar.read_buildings(path)
+    assert table == {"w1": (None, None, 8.5)}
+    out, counts = lidar.apply_buildings([way(1)], table)
+    assert out[0]["tags"]["height"] == "8.5" and counts["given"]["default"] == 1
+
+
+def test_the_committed_building_table_is_read_by_the_code():
+    table = lidar.read_buildings(ROOT / "measured" / lidar.BUILDING_TABLE)
+    assert table and all(len(row) == 3 and row[2] > 0 for row in table.values())
+    first = next(iter(table.values()))
+    assert (first[0] is None) == (first[1] is None)  # either form, never half a position
+
+
+def test_a_roof_far_from_the_storeys_is_set_aside():
+    storeys = {"building:levels": "3"}  # 3 x 3.4 m + 0.6 m of roof = 10.8 m
+    low, ok, high = way(1, **storeys), way(2, **storeys), way(3, **storeys)
+    table = {"w1": row_for(low, 3.0), "w2": row_for(ok, 14.0), "w3": row_for(high, 40.0)}
+    out, counts = lidar.apply_buildings([low, ok, high], table)
+    assert [o["tags"].get("height") for o in out] == [None, "14.0", None]
+    assert counts["set_aside"] == {"far from its storeys": 2} and counts["given"]["levels"] == 1
+    # A guess by type has nothing to be compared with: any measured roof stands.
+    guess, counts = lidar.apply_buildings([way(4)], {"w4": row_for(way(4), 40.0)})
+    assert guess[0]["tags"]["height"] == "40.0"
 
 
 def test_a_lidar_height_is_reported_as_its_own_source():
@@ -196,11 +282,17 @@ def test_a_lidar_height_is_reported_as_its_own_source():
 
 
 def test_the_lidar_roof_reaches_the_scene_as_a_height():
-    element = {"type": "way", "id": 7, "tags": {"building": "yes"}, "geometry": [
-        {"lon": -71.0700, "lat": 42.3550}, {"lon": -71.0699, "lat": 42.3550}, {"lon": -71.0699, "lat": 42.3551}, {"lon": -71.0700, "lat": 42.3551}, {"lon": -71.0700, "lat": 42.3550}]}
-    out, given = lidar.apply_buildings([element], {"w7": 5.5})
+    element = way(7)
+    out, counts = lidar.apply_buildings([element], {"w7": row_for(element, 5.5)})
     scene = classify(out)
-    assert given == 1 and scene.buildings[0].height == 5.5 and scene.buildings[0].height_source == "lidar"
+    assert sum(counts["given"].values()) == 1 and scene.buildings[0].height == 5.5 and scene.buildings[0].height_source == "lidar"
+
+
+def test_a_count_of_storeys_taken_from_the_lidar_keeps_its_levels_in_the_scene():
+    element = way(7, **{"building:levels": "3"})
+    out, _ = lidar.apply_buildings([element], {"w7": row_for(element, 12.5)})
+    building = classify(out).buildings[0]
+    assert (building.height, building.height_source, building.tags["building:levels"]) == (12.5, "lidar", "3")
 
 
 # --- the areas ----------------------------------------------------------------------------------------------------
@@ -244,3 +336,104 @@ def test_a_roof_the_survey_barely_reaches_is_not_given_a_height():
     cloud = stack(ground(-10, -10, 50, 40), (x, y, np.full(len(x), 18.0), np.full(len(x), 6)))
     survey = survey_of(cloud, [lidar.Tree("t", -8.0, -8.0)], [lidar.Footprint("w1", box(0, 0, 40, 30))])
     assert survey.buildings()[1][0].details["reason"] == "too few returns"
+
+
+def test_a_building_whose_roof_is_mostly_not_building_class_and_tall_is_set_aside():
+    footprint = box(0, 0, 8, 6)
+    slab = np.meshgrid(np.arange(0.2, 8, 0.5), np.arange(0.2, 6, 0.5))
+    x, y = slab[0].ravel(), slab[1].ravel()
+    tree_over_shed = (x, y, np.full(len(x), 10.0 + 9.0), np.full(len(x), 5))  # vegetation class, 9 m up
+    shed = (x, y, np.full(len(x), 10.0 + 3.0), np.full(len(x), 5))  # the same, 3 m up: an unclassified shed is still measured
+    tall, low = survey_of(stack(ground(-10, -10, 20, 20), tree_over_shed), [], [lidar.Footprint("t", footprint)]), survey_of(stack(ground(-10, -10, 20, 20), shed), [], [lidar.Footprint("s", footprint)])
+    assert tall.buildings()[1][0].details["reason"].startswith("roof not classed as building")
+    assert [(r.id, r.height) for r in low.buildings()[0]] == [("s", 3.0)]
+
+
+def test_read_tile_applies_the_registration_shift_once(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from pyproj import Transformer
+
+    from boston_pipeline import world
+
+    class Points:
+        x, y, z, classification = np.array([327000.0]), np.array([4690000.0]), np.array([12.0]), np.array([2])
+
+    class Header:
+        mins, maxs = (326990.0, 4689990.0, 0.0), (327010.0, 4690010.0, 20.0)
+
+    class Reader:
+        header = Header()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def chunk_iterator(self, size):
+            yield Points()
+
+    monkeypatch.setitem(sys.modules, "laspy", types.SimpleNamespace(open=lambda path: Reader()))
+    e, n = Transformer.from_crs(lidar.LAS_CRS, world.WORLD_PROJ4, always_xy=True).transform(327000.0, 4690000.0)
+    x0, y0 = e - world.ORIGIN_E, n - world.ORIGIN_N
+    wide = (x0 - 50, y0 - 50, x0 + 50, y0 + 50)
+    (x, y, z, cls), = list(lidar.read_tile(tmp_path / "a.laz", wide))
+    assert (x[0] - x0, y[0] - y0) == pytest.approx(lidar.SHIFT, abs=1e-6)
+    # The extent is tested against the shifted points: a box that ends just short of the shifted point gets nothing.
+    assert not list(lidar.read_tile(tmp_path / "a.laz", (x0 - 50, y0 - 50, x0 + lidar.SHIFT[0] - 0.01, y0 + 50)))
+
+
+CITY = "City of Boston building roof breaks (2010 survey)"
+
+
+def surveyed(ident, height, **tags):
+    """A scene building whose height is the City's survey."""
+    (b,) = classify([way(ident, height=str(height), **{"height:source": CITY}, **tags)]).buildings
+    assert b.height_source == "city"
+    return b
+
+
+def test_a_building_rebuilt_since_the_citys_survey_takes_the_lidars_roof():
+    grown, razed, same, stepped, yard = (surveyed(i, h) for i, h in ((1, 5.9), (2, 16.7), (3, 10.0), (4, 20.0), (5, 12.0)))
+    stepped.tiers = ((stepped.polygon, 20.0), (stepped.polygon, 9.0))  # the survey found two roofs: the lidar's median is the lower one
+    storeys = surveyed(6, 10.5, **{"building:levels": "3"})  # three storeys the survey bears out: a lidar roof of 2.9 m is not this building's
+    wing = surveyed(7, 12.7)  # a house whose low rear wing is most of its outline: the median is the wing's, the front still stands
+    buildings = [grown, razed, same, stepped, yard, storeys, wing]
+    table = {
+        "w1": (None, None, 45.2), "w2": (None, None, 9.7), "w3": (None, None, 12.4), "w4": (None, None, 9.9), "w5": (None, None, 3.1),
+        "w6": (None, None, 2.9), "w7": (None, None, 6.6),
+    }
+    roofs = lidar.matched(buildings, table)
+    tops = {"w1": 46.0, "w2": 10.0, "w3": 12.9, "w4": 20.4, "w6": 3.0, "w7": 11.8}  # w5: no building-class returns
+    assert lidar.apply_rebuilt(buildings, roofs, tops) == {"taller": 1, "far from its storeys": 0}  # before the 3D models: taller only
+    assert (razed.height, razed.height_source) == (16.7, "city")
+    modelled = surveyed(8, 16.6)  # a house the City's 3D model is drawn for: the model bears the survey out against a low reading
+    modelled.shells = ("a shell",)
+    buildings.append(modelled)
+    roofs["w8"], tops["w8"] = 9.7, 10.0
+    assert lidar.apply_rebuilt(buildings, roofs, tops, lower=True) == {"lower": 1, "far from its storeys": 1}
+    assert (wing.height, wing.height_source) == (12.7, "city") and (modelled.height, modelled.height_source) == (16.6, "city")
+    assert (grown.height, grown.height_source, grown.tags["height"], grown.tags["height:source"]) == (45.2, "lidar", "45.2", HEIGHT_FROM_LIDAR)
+    assert (razed.height, razed.height_source) == (9.7, "lidar")
+    assert (same.height, same.height_source) == (10.0, "city")  # 2.4 m over: within what two surveys differ by
+    assert (stepped.height, stepped.height_source) == (20.0, "city") and stepped.tiers  # between its roofs: it only steps
+    assert (yard.height, yard.height_source) == (12.0, "city") and (storeys.height, storeys.height_source) == (10.5, "city")
+
+
+def test_only_a_whole_surveyed_building_is_held_against_the_lidar():
+    mapped = classify([way(1, height="6")]).buildings[0]  # a mapper's height may be newer than the lidar
+    part = surveyed(2, 6.0)
+    part.part = True
+    counts = lidar.apply_rebuilt([mapped, part], {"w1": 40.0, "w2": 40.0}, {"w1": 41.0, "w2": 41.0})
+    assert lidar.apply_rebuilt([mapped, part], {"w1": 2.0, "w2": 2.0}, {"w1": 2.1, "w2": 2.1}, lower=True)["lower"] == 0
+    assert counts["taller"] == 0 and mapped.height == 6.0 and part.height == 6.0
+
+
+def test_a_row_is_matched_to_a_scenes_building_by_where_it_stands():
+    b = surveyed(1, 6.0)
+    c = b.polygon.centroid
+    assert lidar.matched([b], {"w1": (c.x + 1.0, c.y, 9.0)}) == {"w1": 9.0}
+    assert lidar.matched([b], {"w1": (c.x + 5.0, c.y, 9.0)}) == {}  # another building now carries the id
+    assert lidar.matched([b], {"w1": (None, None, 9.0), "w7": (0.0, 0.0, 4.0)}) == {"w1": 9.0}

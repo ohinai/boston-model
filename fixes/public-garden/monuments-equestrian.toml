@@ -8,6 +8,6 @@ at = [42.35385, -71.07095]
 set = { statue = "equestrian", material = "bronze;granite", height = "8.5" }
 
 ["n5746127199"]
-why = "This is the equestrian statue of Joseph Hooker at the State House: the node's own wikipedia tag is 'Equestrian statue of Joseph Hooker'."
+why = "This is the equestrian statue of Joseph Hooker at the State House: the node's own wikipedia tag is 'Equestrian statue of Joseph Hooker'. Its height is measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off) the way the Washington statue's was: the ground is 26.00 m (median of 4,005 ground returns 4 to 9 m out; the lawn slopes, 10th to 90th percentile 25.63 to 26.36 m); within 2.5 m of the node there is a pedestal and base returning at 2.5 to 4.5 m, a gap from 4.5 to 6.5 m, and above it the horse and rider as 60 returns between 6.5 and 8.7 m above the ground, the highest 8.66, 8.57, 8.56, 8.56 and 8.52 m, and no return of any class higher within 2.5 m of the node. The five highest returns centre 1.5 m south of the node (the lidar's high returns lie about 1 m south of the mapped nodes throughout this area), so they belong to this statue. Height 8.7 (the highest return 8.66 m, rounded)."
 at = [42.35800, -71.06314]
-set = { statue = "equestrian" }
+set = { statue = "equestrian", height = "8.7" }

@@ -55,7 +55,7 @@ from shapely import contains_xy
 from shapely.geometry import Polygon
 
 from . import world
-from .features import HEIGHT_FROM_LIDAR, parse_length
+from .features import HEIGHT_FROM_LIDAR, building_height, parse_length
 
 SURVEY = "MA_CentralEastern_2021_B21"
 API = "https://tnmaccess.nationalmap.gov/api/v1/products"
@@ -63,12 +63,22 @@ USER_AGENT = "city-model-pipeline/0.1"
 CREDIT = "USGS 3D Elevation Program"
 LAS_CRS = "EPSG:26919"  # the files say NAD83(2011) / UTM 19N; the world frame treats longitude and latitude as NAD83 as well
 KEY = "lidar"  # the word in `extra_sources`
+# Registration: metres added to every point's world x (east) and y (north). The survey's returns lie about 0.31 m east and 0.83 m south
+# of where the map and the inventory put things, the difference between the survey's datum (NAD83(2011)) and the WGS84 positions
+# they use, which the world frame ignores (city3d.py has the same kind of constant for the City's models). Measured on 1,163 lone
+# city-inventory trees of the pilot (the median offset of a crown's top from its mapped point: east +0.31, north -0.83, scatter about
+# 1.2 m), 250 OpenStreetMap trees (+0.44, -0.49) and monuments measured by hand (about 1 m south). Building outlines show no consistent
+# offset (best shift from -0.25 to +1.0 m north in six districts, gains under 1%). Applied once, in `read_tile`.
+SHIFT = (-0.3, 0.85)
 
 TREE_TABLE = "tree_heights.csv"
 BUILDING_TABLE = "building_heights.csv"
 TREE_COLUMNS = ("id", "x", "y", "height", "returns")
-BUILDING_COLUMNS = ("id", "height", "returns")
+# built: how many of the roof's returns the contractor classed as building; top: the roof's 90th percentile (height is its median)
+BUILDING_COLUMNS = ("id", "x", "y", "height", "returns", "built", "top")
+TOP_PERCENTILE = 90
 MATCH_DISTANCE = 2.0  # a table row belongs to a tree only if the tree stands within this of the row's position
+BUILDING_MATCH_DISTANCE = 3.0  # ... and to a building only if the building's centroid is within this of the row's (a renumbered fix-added one is not)
 
 # --- measuring ---------------------------------------------------------------------------------------------------
 CELL = 1.0  # the ground model's cell, metres
@@ -105,6 +115,26 @@ MIN_ROOF_POINTS = 25
 MIN_ROOF_DENSITY = 2.0  # returns per m2 of roof: the survey gives about 10, so fewer means a corner the tiles do not reach or a roof it could not see
 MIN_BUILDING_AREA = 12.0  # m2
 MAX_BUILDING = 250.0
+# A roof whose returns are mostly not the contractor's building class and which stands above NOT_BUILT_TALL is a tree (or a crane) over
+# a low building, not a roof: against a stated height such rows are within 1.5 m for 3% of the Town's footprints, 0% of OpenStreetMap's
+# `height` and 65% of the City's survey, against 76%, 56% and 91% for rows that are mostly building class. Below it, a shed the contractor
+# left unclassified is still measured (its returns are its roof).
+NOT_BUILT_SHARE = 0.5
+NOT_BUILT_TALL = 6.0
+# A building with only a count of storeys takes the lidar's roof where the two agree within this ratio (lidar over storeys): outside it
+# the roof is a tree or a crane over a shed, or the storeys are wrong by a wide margin: see the report of the run in measured/README.md.
+LEVELS_AGREE = (0.5, 2.0)
+# A building whose height is the City's survey of 2010 was rebuilt, or built on, where the lidar of 2021 finds its roof outside every
+# roof the survey found there, by more than REBUILT[0] metres and REBUILT[1] of that roof: its median above the highest of them, or
+# its 90th percentile (so nearly all of the roof, not half of it: a house's rear wing can be most of its outline) below the lowest.
+# Between the two the roof only steps, which the survey's parts draw better than one median can (tiers.py). Of the 14,509 surveyed
+# buildings of `boston` with a measured roof, 91% agree within 1.5 m; 437 (3%) differ by this much.
+# The two are not held alike. Taller is what a city does (181 in `boston`, a third of them in South Boston, where two-storey houses
+# gave way to four-storey ones in those years), and the lidar cannot find a roof where none stands: it decides. Lower is rarer and has
+# another cause as well, a narrow outline drawn a little off its house, so that the returns are a lower neighbour's: among the 77
+# found lower are houses on Beacon Hill, where nothing was rebuilt, whose 3D model of 2011 agrees with the survey. So a building
+# found lower takes the lidar's roof only where no 3D model of it stands.
+REBUILT = (3.0, 0.25)
 
 
 @dataclass
@@ -368,9 +398,14 @@ class Survey:
             if not 2.0 <= roof <= MAX_BUILDING:
                 reject("implausible", lidar=round(roof, 1))
                 continue
+            if len(built) < NOT_BUILT_SHARE * len(used) and roof > NOT_BUILT_TALL:
+                reject("roof not classed as building (a tree?)", lidar=round(roof, 1), building_class=int(len(built)), returns=int(len(used)))
+                continue
             details = {f"p{p:g}": round(float(np.percentile(used, p)), 1) for p in percentiles}
             details["building_class"] = int(len(built))
-            measured.append(Result(f.id, round(roof, 1), int(len(used)), details=details))
+            details["area"] = round(f.polygon.area, 1)
+            centre = f.polygon.centroid
+            measured.append(Result(f.id, round(roof, 1), int(len(used)), round(centre.x, 2), round(centre.y, 2), details=details))
         return measured, aside
 
     def _ring_ground(self, polygon: Polygon) -> float | None:
@@ -435,7 +470,8 @@ def write_buildings(path: Path, results: list[Result]) -> None:
         out = csv.writer(handle, lineterminator="\n")
         out.writerow(BUILDING_COLUMNS)
         for r in sorted(results, key=lambda r: r.id):
-            out.writerow([r.id, f"{r.height:.1f}", r.returns])
+            top = r.details.get(f"p{TOP_PERCENTILE}")
+            out.writerow([r.id, f"{r.x:.2f}", f"{r.y:.2f}", f"{r.height:.1f}", r.returns, r.details.get("building_class", ""), "" if top is None else f"{top:.1f}"])
 
 
 def read_trees(path: Path) -> dict[str, tuple[float, float, float]]:
@@ -446,11 +482,29 @@ def read_trees(path: Path) -> dict[str, tuple[float, float, float]]:
         return {row["id"]: (float(row["x"]), float(row["y"]), float(row["height"])) for row in csv.DictReader(handle)}
 
 
-def read_buildings(path: Path) -> dict[str, float]:
+def read_buildings(path: Path) -> dict[str, tuple[float | None, float | None, float]]:
+    """{id: (x, y, height)}; empty when there is no table. A table of the older form (`id,height,returns`, no position) is read too:
+    its rows have x and y None and are applied with no position check, so the committed table and the code are never out of step."""
     if not path.exists():
         return {}
     with path.open(newline="", encoding="utf-8") as handle:
-        return {row["id"]: float(row["height"]) for row in csv.DictReader(handle)}
+        return {
+            row["id"]: (float(row["x"]) if row.get("x") else None, float(row["y"]) if row.get("y") else None, float(row["height"]))
+            for row in csv.DictReader(handle)
+        }
+
+
+def read_tops(path: Path) -> dict[str, float]:
+    """{id: the roof's 90th percentile, metres} for the table's roofs that were measured from returns the contractor classed as
+    building (the `built` column holds at least MIN_ROOF_POINTS of them): a roof for certain, not a shed's or a yard's unclassified
+    returns standing in for one. Empty for a table without the `built` and `top` columns."""
+    if not path.exists():
+        return {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        return {
+            row["id"]: float(row["top"]) for row in csv.DictReader(handle)
+            if (row.get("built") or "").strip().isdigit() and int(row["built"]) >= MIN_ROOF_POINTS and (row.get("top") or "").strip()
+        }
 
 
 def keeps_height(tree, fixed=frozenset()) -> bool:
@@ -479,28 +533,140 @@ def apply_trees(trees: list, table: dict[str, tuple[float, float, float]], fixed
     return taken
 
 
-def wants_roof(tags: dict) -> bool:
-    """Whether a building element may take a measured roof: it has no height, levels or minimum height of its own."""
+def roof_rule(tags: dict, patched=()) -> str | None:
+    """Which kind of height a building element has today, when a measured roof may replace it: "default" (no height, no storeys: a
+    guess by type) or "levels" (a count of storeys and no height). None for everything else: a `height` of any origin (OpenStreetMap's,
+    a fix's, the Town's or the City's survey, which carry the tag), a count of storeys a fix set (`patched` lists the tags a fix gave
+    the element), a roof alone, a shelter, or a part that starts above the ground. `building:levels` stays in the tags either way."""
     if "building" not in tags and "building:part" not in tags:
-        return False
+        return None
     if (tags.get("building") or tags.get("building:part")) in ("no", "roof") or tags.get("amenity") == "shelter":
-        return False
-    return not any(tags.get(k) for k in ("height", "building:height", "building:levels", "min_height", "building:min_level"))
+        return None
+    if any(tags.get(k) for k in ("height", "building:height", "min_height", "building:min_level")):
+        return None
+    if tags.get("building:levels"):
+        return None if "building:levels" in patched else "levels"
+    return "default"
 
 
-def apply_buildings(elements: list[dict], table: dict[str, float]) -> tuple[list[dict], int]:
-    """Elements with the measured roof height as `height` (and `height:source`) on the buildings that have none of their own."""
+def wants_roof(tags: dict) -> bool:
+    """Whether a building element has a guessed height (see `roof_rule`)."""
+    return roof_rule(tags) == "default"
+
+
+def storey_height(tags: dict) -> float | None:
+    """The height the storeys alone give, as `features.building_height` computes it; None without a count."""
+    if tags.get("building:levels") and not tags.get("height"):
+        height, _, source = building_height(tags)
+        return height if source == "levels" else None
+    return None
+
+
+def accepts(rule: str, lidar: float, tags: dict) -> str | None:
+    """None when the measured roof may be used for a building whose height is `rule`; else the reason it is set aside."""
+    if rule == "levels":
+        stated = storey_height(tags)
+        if stated is not None and not LEVELS_AGREE[0] <= lidar / stated <= LEVELS_AGREE[1]:
+            return "far from its storeys"
+    return None
+
+
+def apply_buildings(elements: list[dict], table: dict[str, tuple[float, float, float]]) -> tuple[list[dict], dict]:
+    """Elements with the measured roof height as `height` (and `height:source`) on the buildings whose height is a guess or only a
+    count of storeys (`roof_rule`); the input is not changed. A row counts only for a building whose centroid is within
+    BUILDING_MATCH_DISTANCE of the row's position (a fix-added building that was renumbered never takes another's). Returns the new
+    list and counts: `given` by rule, `set_aside` by reason."""
+    from .brookline import _building_shape
     from .features import element_id
 
-    out, given = list(elements), 0
+    out = list(elements)
+    counts = {"given": {"default": 0, "levels": 0}, "set_aside": {}}
     for i, element in enumerate(elements):
-        if element.get("type") not in ("way", "relation") or element_id(element) not in table:
+        if element.get("type") not in ("way", "relation"):
+            continue
+        row = table.get(element_id(element))
+        if row is None:
             continue
         tags = element.get("tags") or {}
-        if wants_roof(tags):
-            out[i] = {**element, "tags": {**tags, "height": f"{table[element_id(element)]:.1f}", "height:source": HEIGHT_FROM_LIDAR}}
-            given += 1
-    return out, given
+        rule = roof_rule(tags, element.get("patched", ()))
+        if rule is None:
+            continue
+        shape = _building_shape(element)
+        if row[0] is not None and (shape is None or math.hypot(shape.centroid.x - row[0], shape.centroid.y - row[1]) > BUILDING_MATCH_DISTANCE):
+            counts["set_aside"]["moved"] = counts["set_aside"].get("moved", 0) + 1
+            continue
+        if (reason := accepts(rule, row[2], tags)) is not None:
+            counts["set_aside"][reason] = counts["set_aside"].get(reason, 0) + 1
+            continue
+        out[i] = {**element, "tags": {**tags, "height": f"{row[2]:.1f}", "height:source": HEIGHT_FROM_LIDAR}}
+        counts["given"][rule] += 1
+    return out, counts
+
+
+def matched(buildings: list, table: dict[str, tuple[float | None, float | None, float]]) -> dict[str, float]:
+    """{id: measured roof height} for the buildings of a scene (features.Building) that have a row of their own in the table: the
+    centroid of the building's flat-roofed polygons on the ground, taken together as the command measured them, lies within
+    BUILDING_MATCH_DISTANCE of the row's position (a row of the older form, with no position, counts as it is)."""
+    shapes: dict[str, list] = {}
+    for b in buildings:
+        if b.id in table and b.min_height < 0.5 and b.roof is None and b.polygon.geom_type == "Polygon":
+            shapes.setdefault(b.id, []).append(b.polygon)
+    out = {}
+    for ident, polygons in shapes.items():
+        x, y, height = table[ident][:3]
+        if x is not None:
+            area = sum(p.area for p in polygons)
+            if area <= 0:
+                continue
+            cx = sum(p.centroid.x * p.area for p in polygons) / area
+            cy = sum(p.centroid.y * p.area for p in polygons) / area
+            if math.hypot(cx - x, cy - y) > BUILDING_MATCH_DISTANCE:
+                continue
+        out[ident] = height
+    return out
+
+
+def apply_rebuilt(buildings: list, roofs: dict[str, float], tops: dict[str, float], lower: bool = False) -> dict:
+    """Give the buildings rebuilt since the City's survey the lidar's roof (see REBUILT). `buildings` are a scene's, after the survey's
+    heights and tiers are on them; `roofs` is `matched(buildings, table)` and `tops` the 90th percentile of the roofs that are of
+    building-class returns (`read_tops`). Looked at: a whole building (not a part) on the ground with a flat roof whose height is
+    the survey's. It takes the lidar's median roof as its `height` (source "lidar", one roof: its tiers were of the building that
+    stood there) where that lies above its highest surveyed roof by more than REBUILT; call this before the 3D models are matched,
+    which then hold the model against the new height. With `lower` it looks for the other kind, after the models are matched: a
+    building no model is drawn for whose roof's 90th percentile lies below its lowest surveyed roof by more than REBUILT. Either
+    way not where the building's own count of storeys says the lidar is the one that is wrong (LEVELS_AGREE). Returns counts:
+    `taller` or `lower`, and `far from its storeys` set aside."""
+    wanted = "lower" if lower else "taller"
+    counts = {wanted: 0, "far from its storeys": 0}
+    seen = set()
+    for b in buildings:
+        if b.height_source != "city" or b.part or b.part_of or b.roof is not None or b.min_height >= 0.5 or b.id not in tops:
+            continue
+        if lower and (b.shells or b.absorbed_by):
+            continue
+        measured = roofs.get(b.id)
+        if measured is None:
+            continue
+        high = b.height
+        low = min((height for _, height in b.tiers), default=high) if b.tiers else high
+        if measured > high + max(REBUILT[0], REBUILT[1] * high):
+            kind = "taller"
+        elif max(measured, tops[b.id]) < low - max(REBUILT[0], REBUILT[1] * low):
+            kind = "lower"
+        else:
+            continue
+        if kind != wanted:
+            continue
+        own = {k: v for k, v in b.tags.items() if k not in ("height", "height:source")}  # what the map itself says of the building
+        if accepts("levels", measured, own) is not None:
+            kind = "far from its storeys"
+        else:
+            b.height, b.height_source, b.tiers = measured, "lidar", None
+            b.tags = {**b.tags, "height": f"{measured:.1f}", "height:source": HEIGHT_FROM_LIDAR}
+        if b.id not in seen:
+            seen.add(b.id)
+            counts[kind] += 1
+    return counts
 
 
 # --- the survey's files ------------------------------------------------------------------------------------------
@@ -575,11 +741,14 @@ def read_tile(path: Path, extent: tuple[float, float, float, float], chunk: int 
     with laspy.open(path) as reader:
         header = reader.header
         e, n = to_world.transform([header.mins[0], header.maxs[0], header.mins[0], header.maxs[0]], [header.mins[1], header.mins[1], header.maxs[1], header.maxs[1]])
-        if max(e) - world.ORIGIN_E < extent[0] or min(e) - world.ORIGIN_E > extent[2] or max(n) - world.ORIGIN_N < extent[1] or min(n) - world.ORIGIN_N > extent[3]:
+        if (
+            max(e) - world.ORIGIN_E + SHIFT[0] < extent[0] or min(e) - world.ORIGIN_E + SHIFT[0] > extent[2]
+            or max(n) - world.ORIGIN_N + SHIFT[1] < extent[1] or min(n) - world.ORIGIN_N + SHIFT[1] > extent[3]
+        ):
             return
         for points in reader.chunk_iterator(chunk):
             e, n = to_world.transform(np.asarray(points.x), np.asarray(points.y))
-            x, y = np.asarray(e) - world.ORIGIN_E, np.asarray(n) - world.ORIGIN_N
+            x, y = np.asarray(e) - world.ORIGIN_E + SHIFT[0], np.asarray(n) - world.ORIGIN_N + SHIFT[1]
             inside = (x >= extent[0]) & (x <= extent[2]) & (y >= extent[1]) & (y <= extent[3])
             if inside.any():
                 yield x[inside], y[inside], np.asarray(points.z)[inside], np.asarray(points.classification)[inside]

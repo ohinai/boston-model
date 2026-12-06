@@ -247,6 +247,9 @@ class Building:
     remainder: object = None
     # False where the map says the building is no place for a shop (see `shopless`): its walls carry no shop fronts.
     shops: bool = True
+    # Where the map has shops on the ground floor (see `assign_shop_fronts`): one (x, y, nx, ny) per place, the point on the outline
+    # (world metres) nearest the place and the outward normal there. mesh.shop_walls turns them into the walls that carry a shop front.
+    fronts: tuple = ()
 
 
 @dataclass
@@ -328,6 +331,7 @@ class Scene:
     signals: list[Point] = field(default_factory=list)
     roadnodes: list[Point] = field(default_factory=list)  # `highway=crossing` and `highway=stop` nodes: paint on the road (markings.py)
     pois: list[Point] = field(default_factory=list)
+    places: list[Point] = field(default_factory=list)  # every shop and eating place with a shop front, named or not (see `shop_place`)
     outlines: list[Building] = field(default_factory=list)  # building outlines not drawn because they contain parts (stadium.py reads a stadium's)
 
 
@@ -705,10 +709,10 @@ def _poi_kind(tags: dict) -> str | None:
     return None
 
 
-# The facade shader gives the ground floor of some brick walls a shop front, by chance (web/src/facade.ts). A building the map
-# says is a seat of government, a church, a school, a hospital or the like has none: its walls are marked the way the upper
-# part of a building on a podium is (mesh.facade_u), which also leaves off the base course. A building mapped in parts takes
-# this from its outline. Where the shops really are (a `shop` node in a house) is not read yet.
+# Which walls have a shop front (web/src/facade.ts draws it, mesh.facade_u says it per wall). Only a wall the map puts a shop
+# or an eating place on does (`assign_shop_fronts`); a tile built before that rule, whose walls say nothing, is still drawn with
+# shop fronts by chance on brick. A building the map says is a seat of government, a church, a school, a hospital or the like has
+# none whatever is mapped in it. A building mapped in parts takes this from its outline.
 SHOPLESS_BUILDINGS = {
     "government", "civic", "public", "church", "cathedral", "chapel", "temple", "synagogue", "mosque", "monastery", "school",
     "university", "college", "kindergarten", "hospital", "fire_station", "courthouse", "museum",
@@ -755,6 +759,167 @@ def shopless(tags: dict) -> bool:
         or str(tags.get("amenity", "")).strip().lower() in SHOPLESS_AMENITIES
         or bool(tags.get("government"))
     )
+
+
+# What makes a place a shop front: a thing with a window on the street where a passer-by looks in or walks in off the pavement.
+# `shop=*` (but `shop=no`), and these under `amenity=`, `tourism=` and `craft=`. Not an office, an ATM, a vending machine, a
+# clinic, a school: the ground floor of those is an ordinary door. A place on an upper floor (`level` over 0, or `layer`
+# under 0) or underground is not one.
+SHOP_AMENITIES = {
+    "restaurant", "cafe", "bar", "pub", "fast_food", "food_court", "ice_cream", "biergarten", "bank", "pharmacy",
+    "bureau_de_change", "nightclub", "marketplace",
+}
+SHOP_TOURISM = {"gallery"}
+SHOP_BUILDINGS = {"retail", "supermarket", "kiosk"}  # a building that is a shop whole: its walls on a street have shop fronts
+SHOP_REACH = 6.0  # metres: a place mapped on the pavement belongs to a building this near
+SHOP_STREET = 20.0  # metres: a wall whose outside looks to a road this near (and its front is toward it) faces a street
+SHOP_NOT_STREET = 20.0  # metres added to a wall's distance when it does not face a street, so a shop in the middle of a block takes a street wall
+SHOP_WALL_MIN = 1.5  # metres: a shorter wall has no bays and no shop front
+
+
+def shop_place(tags: dict) -> bool:
+    """Whether the tags make a place a shop front, on the ground floor (see SHOP_AMENITIES)."""
+    if tags.get("location") == "underground" or _is_underground(tags):
+        return False
+    level = str(tags.get("level", "0")).split(";")[0].strip()
+    try:
+        if float(level) > 0.5:
+            return False
+    except ValueError:
+        pass
+    shop = str(tags.get("shop", "")).strip().lower()
+    return (
+        (shop not in ("", "no") and not tags.get("disused:shop"))
+        or str(tags.get("amenity", "")).strip().lower() in SHOP_AMENITIES
+        or str(tags.get("tourism", "")).strip().lower() in SHOP_TOURISM
+    )
+
+
+def _outline_edges(polygon: Polygon) -> np.ndarray:
+    """The outer ring's edges, counter-clockwise, as rows (x0, y0, x1, y1)."""
+    ring = np.asarray(shapely.geometry.polygon.orient(polygon, 1.0).exterior.coords)[:, :2]
+    return np.hstack([ring[:-1], ring[1:]])
+
+
+def _faces_street(edges: np.ndarray, roads: STRtree | None, lines: list) -> np.ndarray:
+    """For each edge, whether a road within SHOP_STREET lies in front of it (within 60 degrees of its outward normal)."""
+    result = np.zeros(len(edges), dtype=bool)
+    if roads is None:
+        return result
+    for i, (x0, y0, x1, y1) in enumerate(edges):
+        length = float(np.hypot(x1 - x0, y1 - y0))
+        if length < 1e-6:
+            continue
+        mid = shapely.geometry.Point((x0 + x1) / 2, (y0 + y1) / 2)
+        normal = np.array([y1 - y0, -(x1 - x0)]) / length
+        for index in roads.query(mid.buffer(SHOP_STREET)):
+            line = lines[index]
+            if line.distance(mid) > SHOP_STREET:
+                continue
+            at = line.interpolate(line.project(mid))
+            ahead = (at.x - mid.x) * normal[0] + (at.y - mid.y) * normal[1]
+            if ahead > 0.5 * max(line.distance(mid), 1e-6):  # the road is on the wall's outside, within 60 degrees of straight out
+                result[i] = True
+                break
+    return result
+
+
+def _anchor(edge, x: float, y: float) -> tuple[float, float, float, float, float]:
+    """The point on an edge nearest (x, y), the edge's outward normal there, and the distance."""
+    x0, y0, x1, y1 = edge
+    dx, dy = x1 - x0, y1 - y0
+    length = float(np.hypot(dx, dy))
+    t = min(1.0, max(0.0, ((x - x0) * dx + (y - y0) * dy) / (length * length)))
+    ax, ay = x0 + t * dx, y0 + t * dy
+    return ax, ay, dy / length, -dx / length, float(np.hypot(x - ax, y - ay))
+
+
+def assign_shop_fronts(scene: Scene) -> dict:
+    """Work out which walls of each building have shops, and store them as `Building.fronts` (see that field).
+
+    A place (`scene.places`: a node, or the middle of a closed way, that `shop_place` accepts) belongs to the building whose outline
+    holds it, or if none does to the nearest one within SHOP_REACH (a place mapped on the pavement). Of buildings mapped in
+    parts the part that holds it and stands on the ground. It takes that building's nearest wall that faces a street (a wall that
+    does not counts SHOP_NOT_STREET metres farther: a cafe in the middle of a block opens on the nearer street), and if the point is
+    outside, simply the wall it is outside of. A building that is itself a shop (`shop=*`, an eating place, or a `building` of
+    SHOP_BUILDINGS), or a part of an outline that is one, has a shop front on every wall that faces a street. A wall shorter than
+    SHOP_WALL_MIN has no bays and takes none. A building the map says is no place for a shop (`shopless`) gets none, whatever is
+    mapped in it. Returns counts: places, places that found a wall, buildings with shops, and shopless places skipped.
+    """
+    ground = [b for b in scene.buildings if b.min_height <= 0.5 and b.shops]
+    stats = {"places": len(scene.places), "placed": 0, "shopless": 0, "unplaced": 0, "buildings_tagged": 0}
+    road_lines = [w.line for w in scene.ways if w.surface == "road"]
+    roads = STRtree(road_lines) if road_lines else None
+    outline_shop = {o.id for o in scene.outlines if o.shops and _shop_building(o.tags)}
+    fronts: dict[int, list] = {}
+    edges_of: dict[int, np.ndarray] = {}
+    street_of: dict[int, np.ndarray] = {}
+
+    def edges(building: Building):
+        key = id(building)
+        if key not in edges_of:
+            e = _outline_edges(building.polygon)
+            keep = np.hypot(e[:, 2] - e[:, 0], e[:, 3] - e[:, 1]) >= SHOP_WALL_MIN
+            edges_of[key] = e[keep]
+            street_of[key] = _faces_street(e[keep], roads, road_lines)
+        return edges_of[key], street_of[key]
+
+    for building in ground:
+        if _shop_building(building.tags) or building.part_of in outline_shop:
+            e, street = edges(building)
+            for edge, faces in zip(e, street):
+                if faces:
+                    x0, y0, x1, y1 = edge
+                    ax, ay, nx, ny, _ = _anchor(edge, (x0 + x1) / 2, (y0 + y1) / 2)
+                    fronts.setdefault(id(building), []).append((ax, ay, nx, ny))
+            if id(building) in fronts:
+                stats["buildings_tagged"] += 1
+
+    tree = STRtree([b.polygon for b in ground]) if ground else None
+    shopless_tree = STRtree([b.polygon for b in scene.buildings if not b.shops]) if any(not b.shops for b in scene.buildings) else None
+    for place in scene.places:
+        point = shapely.geometry.Point(place.x, place.y)
+        if shopless_tree is not None and len(shopless_tree.query(point, predicate="within")):
+            stats["shopless"] += 1
+            continue
+        owner, inside = None, False
+        if tree is not None:
+            for index in sorted(tree.query(point, predicate="within"), key=lambda i: ground[i].polygon.area):
+                owner, inside = ground[index], True
+                break
+            if owner is None:
+                near = [(ground[i].polygon.distance(point), int(i)) for i in tree.query(point.buffer(SHOP_REACH))]
+                near = [n for n in near if n[0] <= SHOP_REACH]
+                if near:
+                    owner = ground[min(near)[1]]
+        if owner is None:
+            stats["unplaced"] += 1
+            continue
+        e, street = edges(owner)
+        if not len(e):
+            stats["unplaced"] += 1
+            continue
+        best = None
+        for edge, faces in zip(e, street):
+            a = _anchor(edge, place.x, place.y)
+            if not inside and (place.x - a[0]) * a[2] + (place.y - a[1]) * a[3] < -0.05:
+                continue  # outside, a wall is the one the place is in front of
+            cost = a[4] + (0.0 if faces or not inside else SHOP_NOT_STREET)
+            if best is None or cost < best[0]:
+                best = (cost, a)
+        if best is None:
+            stats["unplaced"] += 1
+            continue
+        fronts.setdefault(id(owner), []).append(best[1][:4])
+        stats["placed"] += 1
+    for building in scene.buildings:
+        building.fronts = tuple(fronts.get(id(building), ()))
+    return stats
+
+
+def _shop_building(tags: dict) -> bool:
+    """Whether a building is itself a shop, from its own tags."""
+    return shop_place(tags) or str(tags.get("building", "")).strip().lower() in SHOP_BUILDINGS
 
 
 def _add_building(scene: Scene, ident: str, tags: dict, polygons: list[Polygon], patched: set) -> None:
@@ -912,6 +1077,8 @@ def classify(elements: list[dict]) -> Scene:
                     scene.objects.append(thing)
                 if tags.get("name") and _poi_kind(tags):
                     scene.pois.append(Point(ident, x, y, tags["name"], _poi_kind(tags), tags))
+                if shop_place(tags):
+                    scene.places.append(Point(ident, x, y, tags.get("name"), _poi_kind(tags), tags))
         elif kind == "way":
             if not element.get("geometry"):
                 continue
@@ -920,6 +1087,8 @@ def classify(elements: list[dict]) -> Scene:
                 _add_building(scene, ident, tags, _way_polygons(coords), patched)
             else:
                 _add_way(scene, ident, tags, coords)
+                if len(coords) >= 4 and shop_place(tags) and np.allclose(coords[0], coords[-1]):  # a shop drawn as an area of its own
+                    scene.places.append(Point(ident, float(coords[:-1, 0].mean()), float(coords[:-1, 1].mean()), tags.get("name"), _poi_kind(tags), tags))
         elif kind == "relation" and tags.get("type") == "multipolygon":
             polygons = _relation_polygons(element)
             if "building" in tags or "building:part" in tags:
@@ -930,6 +1099,7 @@ def classify(elements: list[dict]) -> Scene:
     from . import stadium  # stands, field walls and stadium parts (stadium.py); imported here because it imports this module
 
     stadium.augment(scene)
+    assign_shop_fronts(scene)  # which walls have shop fronts (drawn by web/src/facade.ts)
     return scene
 
 

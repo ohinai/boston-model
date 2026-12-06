@@ -215,6 +215,23 @@ recognises them at eye level.
     buildings, churches and schools get no shop fronts, and every building shows a row of windows for each storey the
     map counts (2,046 buildings in the pilot have a usable count; about half of them change by a row or more).
   - The Brewer Fountain is a tiered fountain, its pool, basins and height from the lidar and the aerial.
+- **The lidar for the whole area, shop fronts from the map (fourth round, 5 December 2026).**
+  - `boston-pipeline lidar boston` measures the whole published area (24 tiles): 27,179 of its 35,161 trees have a
+    measured height, where only the pilot's had one. Every return is first moved 0.3 m west and 0.85 m north, the
+    survey's offset from the map, found on 1,163 lone trees.
+  - Crown widths from the same point cloud for the trees that stand alone (`crowns.py`): 5,716 trees are drawn at a
+    measured width. Against crowns measured in the aerial photograph they are closer than the estimates they replace
+    (1.0 m against 1.6 m in the pilot).
+  - Every flat roof is measured (23,532 buildings). 3,463 buildings that stood at a guess or at a count of storeys
+    take a measured roof, 184 the City surveyed in 2010 take the roof of the building that has been built there
+    since, and where the City's 3D model and the map's height disagree the lidar says which to draw (79 models kept).
+  - A wall has a shop front only where the map has a shop, a cafe, a bank or the like behind it: 1,028 walls in the
+    pilot, where the shader used to put one on some 11,600 brick walls by chance.
+  - A row of houses the City modelled as one is drawn house by house from the model, each in its own colours, with
+    its own storeys and shop fronts.
+  - Ten more monuments have heights from the lidar (the Hooker and Sumner statues, the Ether Monument, the Japanese
+    Lantern, the Hamilton statue, and on the Common and the State House grounds); the Beacon Hill Eagle Monument is
+    a plain column of 17.4 m (`column=plain`), not a block.
 
 ### Still to do
 
@@ -252,8 +269,15 @@ recognises them at eye level.
   green railing way lies along Storrow Drive, mostly inside the carriageway, and
   is cut away), the centre line on the rest of the bike path, the Esplanade's
   lamps, the natural banks with shrubs.
-- Other statues' heights against the lidar: several stand under tree crowns and
-  need their returns picked by hand, as the Washington statue's were.
+- Two monument heights the lidar leaves in doubt: the Ether Monument (7.7 m in
+  the returns, 12 m in the map) and the Washington statue (8.5 m; its shadow in
+  the 2025 photograph suggests up to a metre more). Either wants a measurement
+  on the ground.
+- Heights the lidar contradicts and the build leaves as stated: some 150
+  buildings with a mapper's `height` and 300 with the Town of Brookline's
+  (`boston-pipeline lidar boston --details FILE` lists them). Each wants a look
+  at the photographs and then a fix, or a rule like the one for the City's
+  survey once the Town's survey date is known.
 - The skyline and landmark buildings, such as the Arlington Street Church
   spire. The data has no tower parts or heights for it or for Emmanuel Church,
   so this needs part outlines from a source we may use.
@@ -274,12 +298,12 @@ recognises them at eye level.
 
 **Trees that read as trees**
 
-- Measured heights for the rest of the `boston` area: `boston-pipeline lidar
-  boston` needs on the order of 40 more lidar tiles (5 to 7 GB at about 100 KB/s).
-  Until then only the pilot's trees and guessed roofs are measured.
-- Crown widths from the same point cloud; today a measured height sits on a crown
-  estimated from the trunk. The leaf-off shortfall of a bare crown's top is not
+- Crown widths inside rows and groves: the lidar's crowns are taken only for
+  trees that stand alone (one in six), because touching crowns cannot be told
+  apart sector by sector. The leaf-off shortfall of a bare crown's top is not
   quantified, and a tree under an unmapped neighbour takes the neighbour's height.
+- Pitched roofs from the lidar: buildings with a `roof:shape` are not measured,
+  and a house the map draws flat takes the median of its pitched roof.
 - Foliage that reaches the ground (spruce, thuja) can still be entered up to
   the trunk, and the 43 clipped domes have no trunk to bump into.
 - Crown undersides are dark and featureless.

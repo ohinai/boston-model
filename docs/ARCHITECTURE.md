@@ -127,10 +127,20 @@ repeating a pattern or texture once per unit. Walls too short for a bay have
 `u = 0` (blank), except a run of such walls adding to 4.5 m or more (a curved
 front), where `u` runs on from facet to facet. Building walls also carry two
 whole numbers that leave a repeating pattern unchanged: `u` starts at
-`256 × (seed 0 to 3, +4 if the wall starts above the ground)` and `v` starts at
-`64 × storeys` (0 above 62). Read them as `floor((u + 0.5) / 256)` and
-`floor(v / 64 + 0.004)` and subtract them before counting cells. The browser
-viewer's facade shader uses them for the seed (style) and to know where the
+`256 × n` and `v` starts at `64 × storeys` (0 above 62). Read them as
+`floor((u + 0.5) / 256)` and `floor(v / 64 + 0.004)` and subtract them before
+counting cells. A wall that says whether it has a shop front has a negative
+`n`: `-(1 + seed + 4 × state)`, seed 0 to 3, state 0 for an ordinary ground
+floor, 1 for a shop front (the map has a shop behind this wall), 2 for a wall
+that starts above the ground (no shop front, no base course). The walls of
+buildings drawn from the map's outlines, from stepped roofs and from the
+City's models say so. A `n` of 0 or more is the older form, still read (a
+ballpark's outside wall and the wall behind a portico are written this way):
+`seed 0 to 3, +4 if the wall starts above the ground, +8 × style` (style 1 is
+a ballpark's outside wall), and on such a wall that starts at the ground the
+viewer puts shop fronts on some brick walls by chance.
+The browser viewer's facade shader uses these numbers for the seed (which
+varies the facade from wall to wall), the shop front and to know where the
 wall's top is.
 
 **Tile `.json` files** describe the same square as data, in world metres:
@@ -177,11 +187,12 @@ A client uses them to say which park someone is standing in.
 `height_source` is `height` (a measured height tag), `levels` (storey count),
 `default` (a guess by building type), `override` or `town` (a height from the Town
 of Brookline's footprints), `city` (the City of Boston's survey) or `lidar` (a roof measured from the USGS lidar point cloud of
-2021, from `measured/building_heights.csv`; a tree whose height was measured the same way has `height:source` "USGS lidar 2021" in the
+2021, from `measured/building_heights.csv`; a tree whose height or crown width was measured the same way has `height:source` or `diameter_crown:source` "USGS lidar 2021" in the
 source data and is drawn at that height). A building drawn from the City of Boston's
-3D model has `model`, the city's model id; one the model of another building covers has `absorbed_by`, that building's id,
-and is not drawn as an outline (only as a block, for any part of it the model leaves uncovered). The parts of a building mapped
-in parts share its model: each has `model` and is drawn from the faces of the model over it. This file is where
+3D model has `model`, the city's model id. The buildings one model covers share it (the houses of a row the city modelled
+as one, the parts of a building mapped in parts): each has `model` and is drawn from the faces of the model over it. One that
+gets no face of the model that covers it has `absorbed_by`, the id of the building the model belongs to, and is not drawn as
+an outline (only as a block, for any part of it the model leaves uncovered). This file is where
 simulation will hang: signals, shop fronts and transit stops are positions and
 facts here long before they are models.
 

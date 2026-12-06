@@ -356,6 +356,12 @@ def test_a_memorial_column_of_15_m_or_more_is_a_monument_with_figures_and_a_shor
     assert _triangle_count(_build("column", height=14.9)) < 300 < _triangle_count(_build("column", height=15.0))
 
 
+def test_a_tall_column_a_fix_calls_plain_stays_a_plain_shaft():
+    plain, grand = _build("column", height=17.4, tags={"column": "plain"}), _build("column", height=17.4)
+    assert _triangle_count(plain) < 300 < _triangle_count(grand)  # no figure groups
+    assert _enu(plain)[:, 2].max() == pytest.approx(17.4, abs=0.05)
+
+
 def test_the_grand_column_is_the_stated_height_with_a_wide_stepped_base_and_a_thick_shaft():
     mesh = _build("column", x=10.0, y=20.0, height=21.0)
     _check_solid(mesh)

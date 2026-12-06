@@ -486,7 +486,7 @@ def test_the_garden_monument_fixes_load_and_say_why_and_touch_only_what_the_pipe
     loaded = _loaded()
     mine = {i: p for i, p in loaded.patches.items() if p["file"] == "public-garden/garden-monuments.toml"}
     assert {"n4408379857", "n358276904", "n4408379858", "n4408379859", "n4408379867", "n4408379864", "n7693302800"} <= set(mine)
-    readable = {"pedestal", "figures", "figure", "animal", "artwork_type"}
+    readable = {"pedestal", "figures", "figure", "animal", "artwork_type", "height"}  # `height` where the lidar measures one
     for ident, patch in mine.items():
         assert set(patch["set"]) <= readable, (ident, patch["set"])
         assert not patch["delete"] and not patch["unset"]
@@ -495,7 +495,9 @@ def test_the_garden_monument_fixes_load_and_say_why_and_touch_only_what_the_pipe
         assert len(entry["why"]) > 60 and ("OpenStreetMap" in entry["why"] or "project owner" in entry["why"]), ident
     assert mine["n4408379857"]["set"] == {"pedestal": "bell"}  # Hale
     assert mine["n358276904"]["set"]["pedestal"] == "shaft" and mine["n358276904"]["set"]["figures"] == "2"  # the Ether Monument
-    assert mine["n7693302800"]["set"] == {"artwork_type": "lantern"}
+    assert mine["n7693302800"]["set"]["artwork_type"] == "lantern"
+    for ident in ("n358276904", "n7693302800"):  # a height comes with the survey it was measured in
+        assert 1.0 < float(mine[ident]["set"]["height"]) < 15.0 and "lidar" in entries[ident]["why"], ident
 
 
 def test_the_nine_ducks_are_a_mother_and_eight_smaller_ducklings_all_facing_south_west():

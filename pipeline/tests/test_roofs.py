@@ -454,7 +454,7 @@ def test_a_tile_draws_walls_to_the_eaves_and_the_roof_above_them(tmp_path):
     pitched, flat = roofs[x < 140], roofs[x > 140]
     assert pitched[:, 1].max() == pytest.approx(12.0, abs=1e-3) and pitched[:, 1].min() == pytest.approx(9.0, abs=1e-3)
     assert np.allclose(flat[:, 1], 12.0)  # the other building keeps its slab
-    patterned = uv[:, 0] > 0  # facade walls; the gable fill is blank
+    patterned = uv[:, 0] != 0  # facade walls (their u is negative where the wall says whether it has shops); the gable fill is blank
     assert walls[patterned][walls[patterned][:, 0] < 140][:, 1].max() == pytest.approx(9.0, abs=1e-3)  # they stop at the eaves
     assert walls[~patterned][:, 1].max() == pytest.approx(12.0, abs=1e-3)  # the gable ends reach the ridge
     triangles = sum(e["extras"]["triangles"] for e in json.loads((tmp_path / "tileset.json").read_text())["root"]["children"])

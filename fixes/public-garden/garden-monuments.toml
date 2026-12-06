@@ -18,9 +18,9 @@ at = [42.35453, -71.06876]
 set = { pedestal = "bell" }
 
 ["n358276904"]
-why = "The Ether Monument (named so in OpenStreetMap, 12 m tall, alt_name 'The Good Samaritan', so a group of figures): the project owner's direction is a tall granite shaft with a figure group on top."
+why = "The Ether Monument (named so in OpenStreetMap, 12 m tall, alt_name 'The Good Samaritan', so a group of figures): the project owner's direction is a tall granite shaft with a figure group on top. Its height is measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off), not taken from the tag's 12 m: the ground is 1.88 m (median of 951 ground returns 4 to 9 m out); the returns on the axis, which lies 0.9 m south of the node, form a stack with a pedestal at 3.6 to 4.4 m, a gap, five returns at 6.17 to 6.36 m and the three highest at 7.67, 7.63 and 7.45 m, and nothing between 7.7 m and the tree crowns' returns at 13 m and above. Height 7.7 (the highest return). The tag's 12 m is not supported by the lidar."
 at = [42.35483, -71.07145]
-set = { pedestal = "shaft", figures = "2" }
+set = { pedestal = "shaft", figures = "2", height = "7.7" }
 
 ["n4408379858"]
 why = "The Boy and Bird fountain (named so in OpenStreetMap; bronze, 1.5 m): a bronze child on a pier in the basin, as the project owner describes it."
@@ -43,6 +43,6 @@ at = [42.35414, -71.06916]
 set = { animal = "panther" }
 
 ["n7693302800"]
-why = "The Japanese Lantern (named so in OpenStreetMap; a gift of 1904): a Japanese stone lantern, as the project owner describes it. It is mapped as a street lamp that is a work of art with artwork_type=installation, which draws as a plain block."
+why = "The Japanese Lantern (named so in OpenStreetMap; a gift of 1904): a Japanese stone lantern, as the project owner describes it. It is mapped as a street lamp that is a work of art with artwork_type=installation, which draws as a plain block. Its height is measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 1.42 m (median of 470 ground returns 4 to 9 m out; the ground slopes, 10th to 90th percentile 1.11 to 1.56 m); the returns on the axis, 1.0 m south of the node, are a low base at 0.5 to 1.0 m (38 returns) and, after a gap, eight returns between 3.39 and 3.79 m falling off from the top like a roof (3.79, 3.77, 3.59, 3.54 m highest); the next returns above are tree crowns at 5.2 m and higher, on the west side, 2 to 3 m from the axis. Height 3.8. The figure rests on eight returns and a base on sloping ground, so it may be 0.2 m out."
 at = [42.35439, -71.07029]
-set = { artwork_type = "lantern" }
+set = { artwork_type = "lantern", height = "3.8" }

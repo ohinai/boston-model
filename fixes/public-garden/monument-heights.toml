@@ -1,0 +1,9 @@
+# Heights of statues on the Commonwealth Avenue Mall and in the Public Garden, measured in the USGS lidar point cloud of
+# spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; flown with the leaves off), the way the Soldiers and
+# Sailors Monument and the Brewer Fountain were (downtown-parks/common-monuments.toml). Most statues in the Garden stand
+# under tree crowns the lidar cannot separate from them; only those it can are here.
+
+["n345437367"]
+why = "Alexander Hamilton on the Commonwealth Avenue Mall (a statue with no height, drawn at the default 3.4 m). Height measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 4.10 m (median of 1,480 ground returns 4 to 9 m out, 10th to 90th percentile 4.05 to 4.20 m); on an axis 1.0 m west and 1.7 m south of the node (1.9 m away; the high returns lie about 1 m south of mapped nodes throughout the area) a pedestal top at 2.5 to 3.5 m (80 returns) and, above it, the figure as returns from 4.1 up to the highest 5.80, 5.79, 5.77, 5.68 and 5.63 m (18 of them above 5.0 m). Tree crowns begin at 6.3 m about 4 m from this axis, so the figure's top is clear of them by only 0.5 m and in a different place: moderate confidence. Height 5.8."
+at = [42.35345, -71.07244]
+set = { height = "5.8" }

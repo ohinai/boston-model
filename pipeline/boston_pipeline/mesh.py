@@ -20,6 +20,13 @@ FLOOR_HEIGHT = 3.5  # metres per facade floor (one window row)
 # (bays in a wall: 255 is 765 m) and the largest v (MAX_STOREYS).
 FACADE_SEEDS = 4  # a wall that starts above the ground adds FACADE_SEEDS to its seed, so seeds 4..7 mean "raised"
 FACADE_STYLE_STRIDE = 8  # a wall of a special style (1: a ballpark's outside wall, see stadium.py) adds style * this to its seed
+# A wall that says whether it has a shop front (`facade_u(shops=...)`) writes its seed as a NEGATIVE whole number in u, so
+# every non-negative value keeps its old meaning (a tile built before the rule has them all, and the shader draws a shop front on
+# some brick walls by chance). The whole part is -(1 + seed + FACADE_SEEDS * state): the state is SHOP_NONE (an ordinary ground
+# floor), SHOP_FRONT (a shop front) or SHOP_RAISED (a wall that starts above the ground: no shop front, no base course).
+SHOP_NONE, SHOP_FRONT, SHOP_RAISED = 0, 1, 2
+FRONT_TOLERANCE = 1.0  # metres: a place's anchor on the outline belongs to a wall that this near
+MODEL_FRONT_TOLERANCE = 2.5  # the same for a face of the City's 3D model, which stands a little off the map's outline
 SEED_STRIDE = 256.0
 STOREY_STRIDE = 64.0
 MAX_STOREYS = 62
@@ -164,8 +171,31 @@ def facade_seeds(starts: np.ndarray) -> np.ndarray:
     return ((x * 73856093) ^ (y * 19349663)) % FACADE_SEEDS
 
 
+def shop_walls(a, b, fronts, tolerance: float = FRONT_TOLERANCE) -> np.ndarray:
+    """Which walls (n edges a -> b in the same metres as `fronts`, outside on the right) carry a shop front.
+
+    `fronts` is a building's `fronts`: rows (x, y, nx, ny), a point on the outline and the outward normal there. A wall has a shop
+    front if one lies within `tolerance` of it (along it and across it) and faces the same way (normals within about 45 degrees).
+    """
+    a, b = np.asarray(a, float).reshape(-1, 2), np.asarray(b, float).reshape(-1, 2)
+    result = np.zeros(len(a), dtype=bool)
+    rows = np.asarray(fronts, float).reshape(-1, 4)
+    if not len(a) or not len(rows):
+        return result
+    delta = b - a
+    length = np.maximum(np.hypot(delta[:, 0], delta[:, 1]), 1e-9)
+    along = delta / length[:, None]
+    normal = np.column_stack([along[:, 1], -along[:, 0]])
+    offset = rows[None, :, :2] - a[:, None, :]  # wall x front x 2
+    t = np.einsum("wfk,wk->wf", offset, along)
+    across = np.einsum("wfk,wk->wf", offset, normal)
+    facing = np.einsum("wk,fk->wf", normal, rows[:, 2:4])
+    near = (t >= -tolerance) & (t <= length[:, None] + tolerance) & (np.abs(across) <= tolerance) & (facing >= 0.7)
+    return near.any(axis=1)
+
+
 def facade_u(
-    a: np.ndarray, length: np.ndarray, bays: np.ndarray, raised: bool = False, style: int = 0
+    a: np.ndarray, length: np.ndarray, bays: np.ndarray, raised: bool = False, style: int = 0, shops=None
 ) -> tuple[np.ndarray, np.ndarray]:
     """u at the start and at the end of each wall of a ring, for `add_walls(facade=True)`.
 
@@ -176,8 +206,16 @@ def facade_u(
     more: that is a curved front drawn as many small facets, and u runs on from one facet to the next so
     the windows carry round the curve instead of the whole front being left bare. A `style` other than 0 asks the shader for a
     special facade (web/src/facade.ts): it adds style * FACADE_STYLE_STRIDE to the seed.
+
+    With `shops` (one flag or one per wall: whether the wall has a shop front) the wall says so itself, and the shader draws a shop
+    front on the walls that say so and on no others: the seed is written as a negative whole number (see SHOP_NONE). Without it
+    the wall says nothing and the shader's chance rule applies, as in tiles built before.
     """
-    seeds = (facade_seeds(a) + np.where(raised, FACADE_SEEDS, 0) + FACADE_STYLE_STRIDE * style) * SEED_STRIDE  # `raised` may be one flag or one per wall
+    if shops is not None and style == 0:
+        state = np.where(raised, SHOP_RAISED, np.where(shops, SHOP_FRONT, SHOP_NONE))
+        seeds = -(1 + facade_seeds(a) + FACADE_SEEDS * state) * SEED_STRIDE
+    else:
+        seeds = (facade_seeds(a) + np.where(raised, FACADE_SEEDS, 0) + FACADE_STYLE_STRIDE * style) * SEED_STRIDE  # `raised` may be one flag or one per wall
     start = np.where(bays > 0, seeds, 0.0)
     end = start + bays
     short = bays == 0
@@ -208,6 +246,7 @@ def add_walls(
     facade: bool = False,
     shops: bool = True,
     storey: float | None = None,
+    fronts=None,
 ) -> None:
     """Outward-facing vertical walls around every ring of `polygon`.
 
@@ -221,6 +260,8 @@ def add_walls(
     times STOREY_STRIDE, so the shader knows where the top of the wall is (for the cornice).
     Walls with no bays keep u = 0, so they stay blank, except along a curved front (see `facade_u`).
     A wall of more than MAX_STOREYS storeys carries no storey count (the shader then draws no cornice).
+    `fronts` (a building's `Building.fronts`, possibly empty) makes each wall say whether it has a shop front (`shop_walls`, `facade_u`);
+    without it (None) a wall says nothing, and a building with `shops=False` is marked as one that starts above the ground.
     """
     polygon = orient(polygon, 1.0)
     floors = max(1, round((z1 - z0) / (storey or FLOOR_HEIGHT)))  # `storey`: one storey's height where the map counts them (features.storey_height)
@@ -249,7 +290,10 @@ def add_walls(
         start, end = np.zeros(count), bays
         bottom = np.zeros(count)
         if facade:
-            start, end = facade_u(a, length, bays, raised=z0 > 0.5 or not shops)  # no shop front on a building that has none (features.shopless)
+            if fronts is None:
+                start, end = facade_u(a, length, bays, raised=z0 > 0.5 or not shops)  # no shop front on a building that has none (features.shopless)
+            else:
+                start, end = facade_u(a, length, bays, raised=z0 > 0.5, shops=shops & shop_walls(a, b, np.asarray(fronts, float).reshape(-1, 4) - np.array([*origin, 0, 0])))
             bottom = np.full(count, float(floors * STOREY_STRIDE if floors <= MAX_STOREYS else 0))
         tops = bottom + float(floors)
         uvs = np.stack(
@@ -274,7 +318,7 @@ def add_walls(
 
 
 def add_wall_edges(
-    builder: MeshBuilder, a, b, z0, z1, origin, colour=None, feature: int = 0, shops: bool = True, storey: float | None = None
+    builder: MeshBuilder, a, b, z0, z1, origin, colour=None, feature: int = 0, shops: bool = True, storey: float | None = None, fronts=None
 ) -> None:
     """Facade walls along separate edges, as `add_walls(facade=True)` draws them, each edge with its own foot and top.
 
@@ -296,7 +340,10 @@ def add_wall_edges(
     normal = np.column_stack([delta[:, 1], -delta[:, 0], np.zeros(count)]) / length[:, None]
     bays = np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0)
     floors = np.maximum(1, np.round((z1 - z0) / (storey or FLOOR_HEIGHT)))
-    start, end = facade_u(a, length, bays, raised=(z0 > 0.5) | (not shops))
+    if fronts is None:
+        start, end = facade_u(a, length, bays, raised=(z0 > 0.5) | (not shops))
+    else:
+        start, end = facade_u(a, length, bays, raised=z0 > 0.5, shops=shops & shop_walls(a, b, np.asarray(fronts, float).reshape(-1, 4) - np.array([*origin, 0, 0])))
     bottom = np.where(floors <= MAX_STOREYS, floors * STOREY_STRIDE, 0.0)
     tops = bottom + floors
     positions = np.stack(

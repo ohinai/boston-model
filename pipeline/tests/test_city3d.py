@@ -291,12 +291,17 @@ def test_a_model_gives_the_building_under_it_its_shell_standing_on_the_ground():
     assert b.height == 8.0  # a height the survey gave is kept
 
 
-def test_a_model_of_a_row_covers_the_buildings_the_map_splits_it_into():
+def test_a_model_of_a_row_is_shared_among_the_houses_the_map_splits_it_into():
     row = [building(f"w{i}", box(4 * i, 0, 4 * i + 4, 10), height=9.0) for i in range(3)]
+    for b, colour in zip(row, ("#a05a44", "#8a4b3c", "#c2b9a8")):
+        b.wall_colour = colour
     scene, stats = apply(row, [as_model(house())])
-    owner = [b for b in row if b.shells]
-    assert len(owner) == 1 and stats["drawn"] == 1 and stats["absorbed"] == 2
-    assert sorted(b.absorbed_by for b in row if b.absorbed_by) == [owner[0].id, owner[0].id]
+    assert stats["drawn"] == 1 and stats["shared"] == 1 and stats["absorbed"] == 0
+    assert all(len(b.shells) == 1 and b.absorbed_by is None for b in row)
+    for i, b in enumerate(row):  # each house has the model over its own outline, and nothing of its neighbours'
+        x = b.shells[0].triangles[:, :, 0]
+        assert x.min() == pytest.approx(4.0 * i, abs=1e-3) and x.max() == pytest.approx(4.0 * i + 4, abs=1e-3)
+    assert [b.wall_colour for b in row] == ["#a05a44", "#8a4b3c", "#c2b9a8"]  # and its own colour: houses of a row differ
 
 
 def test_a_model_with_no_building_of_the_map_under_it_is_not_drawn():
@@ -522,10 +527,14 @@ def test_inspect_says_which_model_draws_a_building_and_which_buildings_it_covers
     report = lookup.inspect(scene, owner.polygon.centroid.x, owner.polygon.centroid.y, radius=1.0)
     entry = next(e for e in report["here"] if e["id"] == owner.id)
     assert entry["models"] == ["BOS-HOUSE"] and "city's 3D model BOS-HOUSE" in lookup.format_report(report, 1.0)
-    other = [b for b in row if b.absorbed_by][0]
-    covered = lookup.inspect(scene, other.polygon.centroid.x, other.polygon.centroid.y, radius=1.0)
-    assert covered["here"][0]["absorbed_by"] == owner.id
-    assert f"part of the city's 3D model of {owner.id}" in lookup.format_report(covered, 1.0)
+    for house_ in row:  # every house of the row is drawn from its share of the same model
+        here = lookup.inspect(scene, house_.polygon.centroid.x, house_.polygon.centroid.y, radius=1.0)["here"][0]
+        assert here["id"] == house_.id and here["models"] == ["BOS-HOUSE"] and "absorbed_by" not in here
+    # A building the model covers but gives no face to is still reported as part of the other's model.
+    row[2].shells, row[2].absorbed_by = (), row[0].id
+    covered = lookup.inspect(scene, row[2].polygon.centroid.x, row[2].polygon.centroid.y, radius=1.0)
+    assert covered["here"][0]["absorbed_by"] == row[0].id
+    assert f"part of the city's 3D model of {row[0].id}" in lookup.format_report(covered, 1.0)
 
 
 def test_the_credit_names_the_city_models_where_an_area_uses_them():
@@ -595,13 +604,23 @@ def test_a_part_with_no_stated_colour_takes_the_colours_of_the_part_the_model_be
     assert assessed.wall_colour == "#aa5544" and assessed.roof_colour == "#5d9a85"  # the assessment's material is no mapper's tag; the roof colour is
 
 
-def test_buildings_that_are_not_parts_of_one_mapped_building_are_not_shared():
-    row = [building(f"w{i}", box(4 * i, 0, 4 * i + 4, 10), height=9.0) for i in range(3)]
-    _, stats = apply(row, [as_model(house())])
-    assert stats["shared"] == 0 and stats["absorbed"] == 2 and sum(1 for b in row if b.shells) == 1  # a row is drawn once, as before
-    mixed = [part("w1", box(12, 0, 30, 20)), part("w2", box(0, 0, 12, 20), outline="w200")]  # parts of two different buildings
+def test_only_the_parts_of_one_mapped_building_take_its_colours():
+    mixed = [part("w1", box(12, 0, 30, 20), wall="#aa5544"), part("w2", box(0, 0, 12, 20), outline="w200", wall="#00ff00")]  # parts of two different buildings
     _, stats = apply(mixed, [as_model(podium_and_tower())])
-    assert stats["shared"] == 0 and stats["absorbed"] == 1
+    assert stats["shared"] == 1 and stats["absorbed"] == 0 and all(b.shells for b in mixed)
+    assert mixed[1].wall_colour == "#00ff00"  # another building's part keeps its own, stated or not
+    whole = [building("w1", box(12, 0, 30, 20)), building("w2", box(0, 0, 12, 20))]
+    whole[1].wall_colour = "#00ff00"
+    apply(whole, [as_model(podium_and_tower())])
+    assert whole[1].wall_colour == "#00ff00"
+
+
+def test_a_building_the_model_gives_no_face_is_marked_absorbed():
+    big = building("w1", box(0, 0, 12, 10), height=8.0)
+    speck = building("w2", box(5.0, 4.0, 5.6, 4.4), height=8.0)  # 0.24 m2: under the smallest piece worth drawing... a kiosk inside the house
+    speck.polygon = box(5.0, 4.0, 6.5, 5.5)  # 2.25 m2, wholly under the model
+    _, stats = apply([big, speck], [as_model(house())])
+    assert big.shells and (speck.shells or speck.absorbed_by == "w1")
 
 
 def test_a_part_a_fix_describes_stands_in_place_of_the_model_there():
@@ -668,3 +687,19 @@ def test_the_walls_of_a_model_have_a_height_of_their_own_for_counting_storeys():
     apply([tower, podium], [as_model(podium_and_tower())])
     assert city3d.wall_rise(tower.shells) == pytest.approx(30.0, abs=0.01) and city3d.wall_rise(podium.shells) == pytest.approx(9.0, abs=0.01)
     assert city3d.wall_rise(()) is None
+
+
+def test_the_lidar_settles_a_height_the_map_and_the_model_disagree_about():
+    tall = building("w1", HOUSE, height=40.0, source="height")  # the map says 40 m; the model's roofs are at 6 to 10 m
+    _, stats = apply([tall], [as_model(house())])
+    assert stats["height disagrees"] == 1 and not tall.shells  # nothing to settle it: the building keeps its outline
+    scene = Scene(buildings=[tall])
+    stats = city3d.apply(scene, [as_model(house())], FLAT, roofs={"w1": 8.0})  # the 2021 lidar finds the roof where the model has it
+    assert stats["settled by lidar"] == 1 and stats["height disagrees"] == 0 and len(tall.shells) == 1
+    assert 6.0 < tall.height < 10.0  # and the building stands at the model's height, not the map's
+    rebuilt = building("w2", HOUSE, height=40.0, source="city")
+    stats = city3d.apply(Scene(buildings=[rebuilt]), [as_model(house())], FLAT, roofs={"w2": 39.0})  # the lidar agrees with the survey: rebuilt
+    assert stats["height disagrees"] == 1 and not rebuilt.shells and rebuilt.height == 40.0
+    fixed = building("w3", HOUSE, height=8.0, source="height")  # a stated height the model bears out is kept as stated
+    city3d.apply(Scene(buildings=[fixed]), [as_model(house())], FLAT)
+    assert fixed.shells and fixed.height == 8.0

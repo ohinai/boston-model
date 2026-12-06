@@ -498,7 +498,10 @@ def _column(p, x, y, d, o: _Opts) -> None:
     if o.variant == "flag":  # a memorial that is a flagpole (a granite column carrying the pole and its flag)
         return monuments.flag_memorial(p, x, y, d, o, o.tall(FLAGPOLE_HEIGHT, 3.0, 60.0))
     top = o.tall(COLUMN_HEIGHT, 1.5)
-    if top >= monuments.GRAND_COLUMN_MIN_HEIGHT:  # a tall memorial column: base, pedestal with figures, banded shaft (monuments.py)
+    # A tall memorial column is a soldiers' monument: base, pedestal with figures, banded shaft (monuments.py). The project
+    # tag `column=plain`, set through a fix, keeps a tall one a plain shaft (the Beacon Hill Eagle Monument: no figures).
+    plain = str((o.tags or {}).get("column", "")).strip().lower() == "plain"
+    if top >= monuments.GRAND_COLUMN_MIN_HEIGHT and not plain:
         return monuments.grand_column(p, x, y, d, o, top)
     r = max(top / 22, COLUMN_MIN_RADIUS)
     step, cap = min(0.18, 0.04 * top), min(0.25, 0.06 * top)

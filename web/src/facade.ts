@@ -8,6 +8,11 @@ import type { MeshStandardMaterial } from 'three';
  * What the shader reads from a wall:
  *   vUv.x  = (per-wall seed, 0 to 3, plus 4 if the wall starts above the ground, plus 8 times the wall's style) * 256
  *            + the bay number along the wall. Style 1 is a ballpark's outside wall (pipeline/boston_pipeline/stadium.py).
+ *            A wall that says whether it has a shop front (mesh.py facade_u(shops=...); every building wall of a tile built
+ *            since the pipeline reads the map's shops) has a NEGATIVE whole part: -(1 + seed + 4 * state) * 256 + the bay number,
+ *            the state 0 an ordinary ground floor, 1 a shop front, 2 a wall that starts above the ground. A wall with a
+ *            whole part of 0 or more says nothing about shops: on brick the ground floor has a shop front by chance, as it
+ *            did before the pipeline knew where the shops are, so tiles built before still draw.
  *   vUv.y  = (number of storeys) * 64 + the storey number up the wall, so the top of the wall is known
  *            (for the cornice). Both offsets are whole numbers; the cell pattern repeats once per unit
  *            and does not notice them. mesh.py (`add_walls(facade=True)`) writes them.
@@ -39,6 +44,8 @@ const FACADE_FUNCTIONS = /* glsl */ `
   float fGlass;     // how much of this pixel is glass (smoother, so it glints)
   float fVary;      // how much the random differences between panes and windows show: none once they are a few pixels across
   bool fRaised;     // the wall starts above the ground, on a podium: no shop front, no base course
+  bool fSaid;       // the wall says whether it has a shop front (the whole part of u is negative)
+  bool fShops;      // ... and it has one
   vec3 fView;       // the view direction in the wall's axes: along the wall, up, out of the wall
   float fSky;       // how far above the horizon the view reflects (-1 to 1)
 
@@ -159,6 +166,21 @@ const FACADE_FUNCTIONS = /* glsl */ `
     return wall;
   }
 
+  // Whether the ground floor of this wall has a shop front: where the wall says so, the map's shops; else (a tile built before the
+  // pipeline read the shops, see the top of this file) by chance on brick.
+  bool fShopFront(bool ground, bool brick, float seed) {
+    return ground && (fSaid ? fShops : (brick && seed > 0.42));
+  }
+
+  // The colour of a shop's fascia board, one per wall.
+  vec3 fFasciaColour(float seed) {
+    float pick = fHash(vec2(seed * 3.9, 4.4));
+    return pick < 0.25 ? vec3(0.02, 0.075, 0.04)
+         : pick < 0.5 ? vec3(0.015, 0.03, 0.10)
+         : pick < 0.72 ? vec3(0.035, 0.035, 0.04)
+         : pick < 0.88 ? vec3(0.12, 0.025, 0.025) : vec3(0.5, 0.45, 0.35);
+  }
+
   // Walls of brick or cut stone with punched windows.
   vec3 fPunched(vec3 base, vec2 f, vec2 id, vec2 fw, float floors, float v, float topDist,
                 float seed, bool brick, float detail, float fine) {
@@ -179,7 +201,7 @@ const FACADE_FUNCTIONS = /* glsl */ `
     float lit = 0.0;
     vec3 frame = seed3 < 0.7 ? vec3(0.50, 0.49, 0.46) : vec3(0.05, 0.055, 0.05);
     if (topRow) hi.y = 0.74;
-    bool shop = brick && ground && seed > 0.42;
+    bool shop = fShopFront(ground, brick, seed);
     float fascia = 0.0;
     vec3 fasciaColour = vec3(0.0);
     if (shop) {
@@ -189,12 +211,14 @@ const FACADE_FUNCTIONS = /* glsl */ `
       lit = 1.0;
       frame = seed3 < 0.5 ? vec3(0.04, 0.04, 0.045) : vec3(0.45, 0.44, 0.40);
       fascia = fBox(f, vec2(0.0, 0.72), vec2(1.0, 0.95), fw) * step(seed2, 0.72);
-      float pick = fHash(vec2(seed * 3.9, 4.4));
-      fasciaColour = pick < 0.25 ? vec3(0.02, 0.075, 0.04)
-                   : pick < 0.5 ? vec3(0.015, 0.03, 0.10)
-                   : pick < 0.72 ? vec3(0.035, 0.035, 0.04)
-                   : pick < 0.88 ? vec3(0.12, 0.025, 0.025) : vec3(0.5, 0.45, 0.35);
+      fasciaColour = fFasciaColour(seed);
       wall = mix(wall, fasciaColour, fascia * trimVis);
+      if (!brick) {
+        // Stone: the same large pane, between dressed piers and under a moulded band below the fascia.
+        float piers = fBox(f, vec2(0.0, 0.0), vec2(0.07, 0.72), fw) + fBox(f, vec2(0.93, 0.0), vec2(1.0, 0.72), fw);
+        float band = fBox(f, vec2(0.0, 0.70), vec2(1.0, 0.725), fw);
+        wall = mix(wall, trim, clamp(piers * 0.8 + band, 0.0, 1.0) * trimVis);
+      }
     } else {
       float lintel = fBox(f, vec2(lo.x - 0.05, hi.y), vec2(hi.x + 0.05, hi.y + 0.055), fw);
       float sill = fBox(f, vec2(lo.x - 0.045, lo.y - 0.04), vec2(hi.x + 0.045, lo.y), fw);
@@ -207,7 +231,7 @@ const FACADE_FUNCTIONS = /* glsl */ `
       }
     }
     vec3 jamb = brick ? base * 0.9 : trim * 0.9;
-    vec3 colour = fWindow(wall, jamb, frame, f, id, fw, lo, hi, brick ? 0.11 : 0.22, sash, fine, 0.10, lit);
+    vec3 colour = fWindow(wall, jamb, frame, f, id, fw, lo, hi, (brick || shop) ? 0.11 : 0.22, sash, fine, 0.10, lit);
 
     // The base course and the cornice.
     if (ground) {
@@ -290,10 +314,21 @@ const FACADE_FUNCTIONS = /* glsl */ `
     float joints = fBox(f, vec2(-1.0, 0.0), vec2(0.012, 1.0), fw) + fBox(f, vec2(0.0, -1.0), vec2(1.0, 0.012), fw) * 0.6;
     wall *= 1.0 - 0.22 * clamp(joints, 0.0, 1.0) * (1.0 - smoothstep(0.08, 0.22, max(fw.x, fw.y)));
     wall *= mix(1.0, mix(0.95, 1.05, fHash(id + seed)), fVary);
-    vec2 lo = vec2(0.0, ground ? 0.04 : 0.27);
-    vec2 hi = vec2(1.0, ground ? 0.94 : 0.77);
+    bool shop = fShopFront(ground, false, seed);
+    bool lobby = ground && !fSaid;   // a wall that says it has no shops has an ordinary storey at its foot, not a glazed lobby
+    vec2 lo = vec2(0.0, lobby ? 0.04 : 0.27);
+    vec2 hi = vec2(1.0, lobby ? 0.94 : 0.77);
     vec3 frame = vec3(0.05, 0.055, 0.06);
-    vec3 colour = fWindow(wall, base * 0.7, frame, f, id, fw, lo, hi, 0.12, 2.0, fine, 0.16, ground ? 1.0 : 0.0);
+    float sash = 2.0;
+    if (shop) {
+      // A shop at the foot of a tower: a large pane between piers of the panel, a fascia board above it.
+      lo = vec2(0.07, 0.10);
+      hi = vec2(0.93, 0.70);
+      sash = 3.0;
+      float fascia = fBox(f, vec2(-1.0, 0.72), vec2(2.0, 0.95), fw);
+      wall = mix(wall, fFasciaColour(seed), fascia * (1.0 - smoothstep(0.08, 0.22, max(fw.x, fw.y))));
+    }
+    vec3 colour = fWindow(wall, base * 0.7, frame, f, id, fw, lo, hi, 0.12, sash, fine, 0.16, (lobby || shop) ? 1.0 : 0.0);
     float cap = fCover(topDist, 0.0, 0.12, fw.y) * step(0.0, 8.0 - topDist);
     colour = mix(colour, base * 0.6, cap);
     return colour;
@@ -307,7 +342,9 @@ const FACADE_FUNCTIONS = /* glsl */ `
     vec2 pf = vec2(fract(f.x * 2.0), f.y);
     vec2 pw = vec2(fw.x * 2.0, fw.y);
     vec2 pid = vec2(id.x * 2.0 + column, id.y);
-    float slab = ground ? 0.05 : 0.27;
+    bool shop = fShopFront(ground, false, seed);
+    bool lobby = ground && !fSaid;   // a wall that says it has no shops has an ordinary storey at its foot, not a glazed lobby
+    float slab = (lobby || shop) ? 0.05 : 0.27;
     vec3 metal = seed > 0.5 ? vec3(0.38, 0.39, 0.41) : vec3(0.045, 0.05, 0.055);
     vec3 tint = mix(vec3(1.0), base / max(dot(base, vec3(0.3333)), 1e-3), 0.7);
     float spandrel = fBox(pf, vec2(-1.0, 0.0), vec2(2.0, slab - 0.012), pw);
@@ -316,7 +353,7 @@ const FACADE_FUNCTIONS = /* glsl */ `
     float frameShare = clamp(mullion + transom, 0.0, 1.0);
     // Whole floors are lit differently behind the glass, as blinds are drawn at different levels.
     float floorVary = mix(1.0, mix(0.88, 1.12, fHash(vec2(id.y, seed * 11.0 + 4.0))), fVary);
-    vec3 pane = fInterior(pid, -0.5) * 0.5;
+    vec3 pane = shop ? fInterior(pid, 1.0) * 0.8 : fInterior(pid, -0.5) * 0.5;
     float vision = (1.0 - spandrel) * (1.0 - frameShare);
     vec3 colour = mix(pane, base * 0.42, spandrel);
     colour = mix(colour, metal, frameShare);
@@ -329,6 +366,13 @@ const FACADE_FUNCTIONS = /* glsl */ `
       emit = vec3(0.0);
       glass = 0.0;
     }
+    if (shop) {
+      // A fascia board across the top of the shop's glass.
+      float fascia = fBox(f, vec2(-1.0, 0.76), vec2(2.0, 0.95), fw);
+      colour = mix(colour, fFasciaColour(seed), fascia);
+      emit *= 1.0 - fascia;
+      glass *= 1.0 - fascia;
+    }
     fGlass = glass;
     fEmit = emit;
     return colour;
@@ -340,10 +384,21 @@ const FACADE_FUNCTIONS = /* glsl */ `
     float floors = floor(raw.y / 64.0 + 0.004);   // the number of storeys in this wall; 0 if not known
     float v = raw.y - 64.0 * floors;              // storeys up the wall
     float wallSeed = floor((raw.x + 0.5) / 256.0);
-    float special = floor(wallSeed / 8.0);        // 8 or more: a special style of wall (mesh.py FACADE_STYLE_STRIDE); 1 is a ballpark's outside
-    wallSeed -= 8.0 * special;
-    fRaised = wallSeed > 3.5;                     // seeds 4 to 7 mark a wall that starts above the ground (mesh.py FACADE_SEEDS)
-    if (fRaised) wallSeed -= 4.0;
+    fSaid = wallSeed < -0.5;                      // a negative whole part: the wall states whether it has shops (mesh.py SHOP_NONE)
+    fShops = false;
+    float special = 0.0;
+    if (fSaid) {
+      float code = -wallSeed - 1.0;               // seed + 4 * state
+      float state = floor(code / 4.0);            // 0 no shop front, 1 a shop front, 2 starts above the ground
+      wallSeed = code - 4.0 * state;
+      fShops = state > 0.5 && state < 1.5;
+      fRaised = state > 1.5;
+    } else {
+      special = floor(wallSeed / 8.0);            // 8 or more: a special style of wall (mesh.py FACADE_STYLE_STRIDE); 1 is a ballpark's outside
+      wallSeed -= 8.0 * special;
+      fRaised = wallSeed > 3.5;                   // seeds 4 to 7 mark a wall that starts above the ground (mesh.py FACADE_SEEDS)
+      if (fRaised) wallSeed -= 4.0;
+    }
 
     // The view in the wall's own axes (T along the wall, up, N out of it), from the screen-space derivatives of position.
     vec3 N = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));

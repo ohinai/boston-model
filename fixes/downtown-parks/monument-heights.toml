@@ -1,0 +1,26 @@
+# Heights of monuments on Boston Common and at the State House, measured in the USGS lidar point cloud of spring 2021
+# (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; flown with the leaves off). The method is the one used for the
+# Soldiers and Sailors Monument and the Brewer Fountain (common-monuments.toml): the ground is the median of the ground
+# returns 4 to 9 m from the node; the returns within 2 to 2.5 m of the node, sorted by height, show the levels; a statue
+# under a tree is separated from it by the gap between them and by lying on one axis, which in this area is about 1 m
+# south of the mapped node. Monuments the lidar cannot separate from the trees round them are left alone.
+
+["n2480566671"]
+why = "Horace Mann at the State House. Height measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 30.04 m (median of 3,979 ground returns 4 to 9 m out; the lawn slopes, 10th to 90th percentile 29.19 to 30.34 m); the returns on the axis, 1.1 m south of the node, are a pedestal top at about 2.4 to 2.7 m (about 50 returns, a flat plateau) and, after a gap, twelve returns for the figure between 4.39 and 4.95 m (4.95, 4.78, 4.74, 4.68, 4.67, 4.66 m highest), with no return of any class higher within 2 m. It was drawn at the default 3.4 m. Height 5.0."
+at = [42.35792, -71.06376]
+set = { height = "5.0" }
+
+["n7607256690"]
+why = "The Beacon Hill Eagle Monument (a monument with no height, drawn as a default block). Height measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 26.18 m (median of 4,197 ground returns 4 to 9 m out, 10th to 90th percentile 26.14 to 26.22 m); the returns within 2 m of the axis, 1.4 m south-east of the node, stand in a column the whole way up: a base at 0.5 to 2.5 m, a plinth top at 4.5 to 5.5 m (129 returns), then about three returns for every half metre from 6 to 13 m (a shaft gives few), then 59 returns at 14.5 to 15 m and 85 at 16 to 17.5 m, the highest 17.40, 17.37, 17.35, 17.29 and 17.28 m. All sit within 2 m of one axis, as a tree's crown would not. Height 17.4. Those levels are a column on a plinth with a capital and something on it, not the block a monument of no stated kind is drawn as, so it is tagged a column; `column=plain` keeps it a plain shaft (a column this tall is otherwise drawn as a soldiers' monument with figure groups, which the returns do not show). Its plinth, 5 m tall in the returns, and what stands on the capital are not drawn."
+at = [42.35900, -71.06325]
+set = { height = "17.4", memorial = "column", column = "plain" }
+
+["n7610330938"]
+why = "The Declaration of Independence Tablet (a monument with no height). Height measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 9.00 m (median of 3,091 ground returns 4 to 9 m out); 28 returns between 3.4 and 3.8 m on an axis 1.7 m south-east of the node, the highest 3.80, 3.79, 3.78, 3.77 and 3.70 m, then nothing until tree crowns at 9.5 m and higher (the object returns 3.4 to 3.8 m in a plateau sloping off from its highest edge, not scattered like a shrub's). Height 3.8. The axis lies 1.7 m from the node."
+at = [42.35463, -71.06391]
+set = { height = "3.8" }
+
+["n6617306247"]
+why = "The Massachusetts Fallen Firefighters Memorial (a statue with no height, drawn at the default 3.4 m). Height measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program; leaves off): the ground is 26.70 m (median of 4,864 ground returns 4 to 9 m out, 10th to 90th percentile 26.55 to 26.77 m); 18 returns above 2.5 m on an axis 1.2 m south of the node, the highest 2.86, 2.75, 2.73, 2.71 and 2.68 m, and no return of any class higher within 3.5 m. Height 2.9."
+at = [42.35876, -71.06318]
+set = { height = "2.9" }
