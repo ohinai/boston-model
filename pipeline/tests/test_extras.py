@@ -22,6 +22,7 @@ def fake_module(monkeypatch):
     module.SHAPES = {"fake_goal": shape}
     module.interpret = lambda tags: ("fake_goal", "wide", 3.0) if tags.get("fake") == "goal" else None
     module.objects = lambda scene: [scene] if scene == "marker" else []
+    module.paint = lambda scene: [(scene, "#ffffff", 0.05)] if scene == "marker" else []
     monkeypatch.setitem(sys.modules, module.__name__, module)
     extras.loaded.cache_clear()
     yield module, calls
@@ -42,6 +43,7 @@ def test_shape_interpret_and_objects_reach_the_module(fake_module):
     assert extras.interpret({"fake": "goal"}) == ("fake_goal", "wide", 3.0)
     assert extras.interpret({"fake": "other"}) is None
     assert extras.objects("marker") == ["marker"]
+    assert extras.paint("marker") == [("marker", "#ffffff", 0.05)] and extras.paint("other") == []
 
 
 def test_a_point_with_an_unknown_kind_becomes_the_modules_object(fake_module):

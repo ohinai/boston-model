@@ -16,13 +16,13 @@ import type { MeshStandardMaterial } from 'three';
  */
 
 /** Tunables. */
-const RIPPLE_SLOPE = 0.09; // largest slope of the ripples, close up
+const RIPPLE_SLOPE = 0.06; // largest slope of the ripples, close up (0.09 with long waves as strong as short ones read as a heavy swell)
 const RIPPLE_FADE_NEAR = 40; // metres: ripples start to fade
 const RIPPLE_FADE_FAR = 450; // metres: gone
 const FRESNEL_F0 = 0.04;
 const BODY_LIFT = 1.0; // the water's own colour is brightened (vertex colours are dark)
 const REFLECT_STRENGTH = 0.9;
-const GLITTER = 1.2;
+const GLITTER = 0.7;
 const SUN = [-0.5857, 0.6157, 0.5272]; // main.ts: azimuth 228, elevation 38, as a three.js direction (x east, y up, z south)
 
 const time = { value: 0 };
@@ -62,7 +62,10 @@ const WATER_FRAGMENT = /* glsl */ `
       // a wave only a few pixels long would shimmer: fade it out by its size on screen
       float seen = smoothstep(0.008 * dist, 0.02 * dist, wl);
       float spot = 0.45 + 0.55 * sin(dot(p, vec2(0.23 + 0.04 * fi, -0.17 + 0.03 * fi)) + fi * 2.3 + t * 0.03); // patchy, so no wave runs everywhere
-      s += d * cos(ph) * seen * (0.5 + 0.1 * wl) * max(spot, 0.0) * 1.5;
+      // The short ripples carry the slope and the long waves are a faint slow swell: a sheltered river basin, not open sea.
+      // (Weighted the other way, the 5 to 7 m waves rolled the whole surface in dark and pale bands.)
+      float weight = 1.0 / (1.0 + 0.22 * wl);
+      s += d * cos(ph) * seen * weight * max(spot, 0.0) * 1.5;
     }
     return s * 0.35;
   }

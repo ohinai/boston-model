@@ -1,0 +1,10 @@
+# The two bullpens behind Fenway Park's right-field wall (strips of grass 21 m by 6 m, with a dirt pad at each end). ballfield.py
+# draws a mound on one pad and a home plate on the other; this says which end has the mound.
+
+["w148755799"]
+why = "The northern bullpen's pitching mound is at its southern pad and its plate at the northern one. This is the generic arrangement, not an observation: the USGS NAIP photograph of 7 July 2023 and the MassGIS 2023 leaf-off photograph show a dirt pad at each end of the strip but not which end has the mound."
+set = { "bullpen:mound" = "S" }
+
+["w148755801"]
+why = "The southern bullpen's pitching mound is at its southern pad and its plate at the northern one. This is the generic arrangement, not an observation: the USGS NAIP photograph of 7 July 2023 and the MassGIS 2023 leaf-off photograph show a dirt pad at each end of the strip but not which end has the mound."
+set = { "bullpen:mound" = "S" }

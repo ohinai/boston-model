@@ -171,7 +171,11 @@ this page in the same pull request.
   7.2 m radius on a drum, 37.9 m to its top where OpenStreetMap had 32 m), lantern and finial (46.8 m), the levels of its
   portico, and the ground its front stands on; and ten more monuments of the Common, the Public Garden and the State House
   grounds (`fixes/*/monument-heights.toml` and the entries beside them: the Hooker statue 8.7 m, the Beacon Hill Eagle
-  Monument 17.4 m, the Ether Monument 7.7 m where it is tagged 12 m, and others).
+  Monument 17.4 m, the Ether Monument 7.7 m where it is tagged 12 m, and others); and four bridges over the Charles
+  (`fixes/bridges/`): the deck's outline from the returns classed as bridge deck (17), the roadway's level at mid-span and
+  along the bridge, the water's level under it from the returns classed as water (9), the parapet's height, the
+  Longfellow Bridge's piers where they stand out beyond the deck and the tops of its four towers, and the ribs above the
+  Boston University Bridge's roadway.
 - **What:** "MA_CentralEastern_2021_B21", USGS 3D Elevation Program, quality level 2, collected 20 March to 24 April 2021
   (leaves off), published 13 October 2022. One LAZ file per 1.5 km tile (LAS 1.4, point format 6; about 13 returns per m2),
   NAD83(2011) / UTM zone 19N, heights NAVD88 (GEOID18), metres. Classified by the contractor: ground (2), building (6), bridge
@@ -229,6 +233,17 @@ this page in the same pull request.
   a tree that stands alone: in a row or a grove the crowns run into each other and the width stays an estimate.
 - **Also in the cloud, not used yet:** the ground itself (terrain), pitched roofs (eaves and ridges), and the heights
   of lamps, flagpoles and other monuments.
+
+### Wikidata: what kind of thing a named structure is
+
+- **Used for:** the kind of three bridges (`fixes/bridges/`): the Longfellow Bridge an arch bridge of steel
+  ([Q1479078](https://www.wikidata.org/wiki/Q1479078)), the Harvard Bridge a girder bridge (Q1587840), the Boston
+  University Bridge a steel truss bridge (Q894601). The lidar and the aerial photographs see a bridge from above
+  and cannot tell.
+- **What:** the `instance of` statements of the bridge's item. Nothing is measured from it.
+- **Licence:** CC0. Give the item's id in the fix's `why`.
+- **Access:** `https://www.wikidata.org/w/api.php` (`wbsearchentities`, `wbgetentities`); it answers a fast client
+  with 429, so wait between requests.
 
 ## Planned
 

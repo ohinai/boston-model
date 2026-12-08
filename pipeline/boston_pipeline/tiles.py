@@ -24,8 +24,9 @@ from shapely.strtree import STRtree
 from . import extras, stadium, world
 from .barriers import add_barrier, add_gate, gate_plan, gate_swing_side, join_gates
 from .bridges import SUSPENSION, add_bridge, bridge_style, deck_height
+from .spans import Spans, find as find_spans
 from .facing import bench_facings
-from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, parse_colour, polygons_of, storey_height
+from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, parse_colour, polygons_of, storey_height, windowless
 from .furniture import add_object
 from .gltf import Material, write_glb
 from .groundlook import add_bed_planting, add_lawn, add_mulch, bed_style, mulch_radius
@@ -216,6 +217,7 @@ class Context:
     towers: dict[str, list] = field(default_factory=dict)  # pylons of each suspension footbridge, by way id (see _towers)
     docks: dict[tuple[int, int], list] = field(default_factory=dict)  # painted pier areas, by the tile of a point inside each
     markings: object = None  # every piece of road paint in the district (see markings.plan)
+    spans: Spans | None = None  # the raised road and rail bridges over water (see spans.py)
     sports: object = None  # the lines, nets and dirt of every pitch in the district (see sports.plan)
 
 
@@ -309,6 +311,10 @@ def prepare(scene: Scene, tiles: list[tuple[int, int]]) -> Context:
         for tile, piece in _split_by_tile(barrier.line, tiles):
             barriers[tile].append((barrier, piece))
     strips = [polygon for decks in decks.values() for way, line in decks for polygon in polygons_of(line.buffer(way.width / 2, quad_segs=2))]
+    # Road and rail bridges over water are raised too (spans.py): each draws its own deck, with the road's paint on it.
+    markings = plan_markings(scene, roads)
+    spans = Spans(find_spans(scene, water, WATER_Z), markings, ROAD_Z, WATER_Z)
+    strips += [polygon for span in spans.spans for polygon in polygons_of(span.deck)]  # a fence mapped along one is cut: the bridge has its parapet
 
     sizes: dict[str, float] = defaultdict(float)
     named = [a for a in (*scene.areas["green"], *scene.areas["bed"]) if a.tags.get("name")]
@@ -332,8 +338,9 @@ def prepare(scene: Scene, tiles: list[tuple[int, int]]) -> Context:
         facing=bench_facings(scene.objects, scene.ways, [a.polygon for a in scene.areas["path"]], surfaces["water"]),
         towers=_towers(decks, water, scene.objects),
         docks=_docks(scene.areas["path"]),
-        markings=plan_markings(scene, roads),
+        markings=markings,
         sports=plan_sports(scene),
+        spans=spans,
     )
 
 
@@ -520,12 +527,16 @@ def _partition(ctx: Context, tile_box: Polygon) -> dict[str, list[tuple[Polygon,
     Returns, per layer, each piece with its cover (empty for layers of one colour).
     """
     keep_clear = unary_union(ctx.footprints.near(tile_box.buffer(SIDEWALK_MIN + 1))).buffer(SIDEWALK_MIN)
-    roads = ctx.layers["road"].clip(tile_box).difference(keep_clear)
-    rail = ctx.layers["rail"].clip(tile_box).difference(roads)
-    paths = ctx.layers["path"].clip(tile_box).difference(unary_union([roads, rail]))
+    # A raised bridge carries its own carriageway, tracks and sidewalks (spans.py): none is drawn on the water under it.
+    decks = ctx.spans.footprint(tile_box) if ctx.spans is not None else Polygon()
+    roads = ctx.layers["road"].clip(tile_box).difference(keep_clear).difference(decks)
+    rail = ctx.layers["rail"].clip(tile_box).difference(unary_union([roads, decks]))
+    paths = ctx.layers["path"].clip(tile_box).difference(unary_union([roads, rail, decks]))
     taken = unary_union([roads, rail, paths])
     water = ctx.layers["water"].clip(tile_box).difference(taken)
     taken = unary_union([taken, water])
+    if not decks.is_empty:  # and where a deck comes down to the bank it is the ground
+        taken = unary_union([taken, ctx.spans.low(tile_box).intersection(tile_box)])
     beds = ctx.layers["bed"].clip(tile_box).difference(taken)
     taken = unary_union([taken, beds])
     green = ctx.layers["green"].clip(tile_box).difference(taken)
@@ -679,6 +690,8 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
     paint = MeshBuilder("markings", colours=True)
     add_paint(paint, ctx.markings, tile_box, [polygon for polygon, _ in surfaces["roads"]], ROAD_Z, origin)
     add_path_paint(paint, ctx.markings, tile_box, [polygon for polygon, _ in surfaces["paths"]], 0.0, origin)  # the centre line of a bike path
+    if ctx.spans is not None:
+        ctx.spans.add(paint, (tx, ty), "markings", origin)  # the paint on a raised bridge's carriageway (see spans.py)
     add_sports_marks(paint, ctx.sports, tile_box, origin)  # and the lines, dirt and nets of the pitches (see sports.py)
 
     # Planted beds: bare soil at the edge, and a low mass of planting in from it.
@@ -742,13 +755,14 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             continue
         # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
         pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
+        blank = windowless(building.tags)  # a chimney, a tank, a bridge's tower: no windows
         if pitched is None:
-            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey)
+            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey, blank=blank)
             add_flat(roofs, building.polygon, building.height, origin, roof, feature=index)
         else:
             if pitched.eave - building.min_height > 0.05:  # a spire starts where the part below it ends
                 under_roof = storey_height(building.tags, pitched.eave - building.min_height)  # the storeys are below the eaves
-                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=under_roof)
+                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=under_roof, blank=blank)
             add_roof(walls, roofs, building, pitched, origin, feature=index)
         if building.min_height > 0.5:
             underside = colour_bytes(building.wall_colour, 0.6)
@@ -790,6 +804,14 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             style=bridge_style(way.tags), towers=ctx.towers.get(way.id, ()), water_z=WATER_Z,
         )
 
+    if ctx.spans is not None:  # road and rail bridges over water: the pieces of each that lie in this tile (see spans.py)
+        features = {}
+        for index in ctx.spans.in_tile((tx, ty)):
+            span = ctx.spans.spans[index]
+            middle = span.frame.xy(np.array(span.length / 2), np.array(sum(span.reach) / 2))
+            features[index] = register(span.id, "bridge", float(middle[0]), float(middle[1]), span.name)
+        ctx.spans.add(bridges, (tx, ty), "bridges", origin, features)
+
     for area in ctx.docks.get((tx, ty), []):  # the painted sides of docks
         add_dock_edge(
             bridges, [polygon for polygon, _ in surfaces["water"]], area.polygon, parse_colour(area.tags.get("colour")),
@@ -818,6 +840,8 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             add_flat(bridges, outline, base, origin, stone, feature=bridge_feature(way))
             if thing.kind == "lamp":
                 height = PIER_LAMP
+        elif ctx.spans is not None and (deck := ctx.spans.height_at(thing.x, thing.y)) is not None:
+            base = deck  # a lamp, a signal or a sign on a raised bridge stands on its deck
         add_object(
             monuments if thing.kind in MONUMENT_KINDS else furniture, thing.kind, thing.x - x0, thing.y - y0,
             direction=direction, height=height, size=thing.size, colour=thing.colour,
@@ -950,6 +974,7 @@ def build(scene: Scene, tiles: list[tuple[int, int]], out_dir: Path, area: dict,
         "trees": len(scene.trees),
         "objects": len(scene.objects),
         "bridges": sum(len(decks) for decks in ctx.decks.values()),
+        "spans": len(ctx.spans) if ctx.spans is not None else 0,
         "barriers": len(scene.barriers),
         "streets": len(scene.ways),
         "lod": {key: value for key, value in lod.items() if key != "extras"},

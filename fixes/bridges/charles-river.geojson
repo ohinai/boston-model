@@ -1,0 +1,474 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "man_made": "bridge",
+        "name": "Harvard Bridge",
+        "bridge:deck": "7.1",
+        "bridge:water": "0.25",
+        "bridge:parapet": "railing",
+        "bridge:parapet:height": "1.0",
+        "bridge:origin": "-71.0911189,42.3541747",
+        "bridge:heading": "339.7",
+        "bridge:deck:profile": "-325:4.41;-305:4.89;-285:5.40;-265:5.90;-245:6.31;-225:6.60;-205:6.78;-185:6.85;-165:6.87;-145:6.89;-125:6.92;-105:6.94;-85:6.96;-65:6.98;-45:6.98;-25:7.01;-5:7.03;15:7.05;35:7.07;55:7.10;75:7.11;95:7.13;115:7.15;135:7.13;155:7.05;175:6.92;195:6.69;215:6.43;235:6.09;255:5.71;275:5.34;295:4.96;315:4.61;335:4.33",
+        "bridge:structure": "beam",
+        "why": "Outline: edges of the class 17 (bridge deck) returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88, in 10 m steps along the bridge (deck 11.3 m left and 11.3 m right of the axis, 22.6 to 22.9 m wide, sidewalks included), cut to the length of the OSM bridge ways (s from -328 to 334 m along the axis, from the Boston end); checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS). The deck crosses water from s=-247 to s=334 (water returns beside it and the first ground returns). bridge:deck is the median of the deck returns within 9 m of the axis at mid-span of the crossing (s=44): 7.09 m; the roadway is not level: it rises from 6.4 at the Boston water edge to 7.2 at s=100 and falls to 4.4 at the Cambridge end (bridge:deck:profile gives 'metres along the axis from bridge:origin, heading bridge:heading : level', every 20 m). bridge:water is the median of the class 9 returns beside the bridge (0.25 m, 5th to 95th percentile 0.18 to 0.30). Parapet: the returns within 0.5 m of the deck edge above the roadway are sparse (about 4 to 7 returns per 10 m of edge against 190 for the deck strip) and their tops stand at 1.0 m above the sidewalk (95th percentile about 8.05 to 8.15 against a sidewalk at 7.05 to 7.1): an open railing. Depth and structure of the spans, and the piers, are not visible in the lidar or the photographs and are not given. Kind of bridge: Wikidata Q1587840 (CC0), 'instance of' girder bridge. Its piers were not measured: they are drawn at the generic spacing."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -71.0896295,
+              42.3514344
+            ],
+            [
+              -71.0900861,
+              42.3523649
+            ],
+            [
+              -71.0905428,
+              42.3532955
+            ],
+            [
+              -71.0909996,
+              42.3542261
+            ],
+            [
+              -71.0914562,
+              42.3551567
+            ],
+            [
+              -71.0919126,
+              42.3560873
+            ],
+            [
+              -71.0923707,
+              42.3570175
+            ],
+            [
+              -71.092379,
+              42.3570344
+            ],
+            [
+              -71.0926362,
+              42.3569651
+            ],
+            [
+              -71.092628,
+              42.3569481
+            ],
+            [
+              -71.0921714,
+              42.3560175
+            ],
+            [
+              -71.0917146,
+              42.355087
+            ],
+            [
+              -71.0912581,
+              42.3541564
+            ],
+            [
+              -71.0908009,
+              42.3532259
+            ],
+            [
+              -71.0903447,
+              42.3522952
+            ],
+            [
+              -71.089888,
+              42.3513647
+            ],
+            [
+              -71.0896295,
+              42.3514344
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "man_made": "bridge",
+        "name": "Longfellow Bridge",
+        "bridge:deck": "12.6",
+        "bridge:water": "0.32",
+        "bridge:parapet": "wall",
+        "bridge:parapet:height": "1.4",
+        "bridge:origin": "-71.0754895,42.3615071",
+        "bridge:heading": "95.5",
+        "bridge:deck:profile": "-305:5.28;-285:5.92;-265:6.45;-245:7.02;-225:7.63;-205:8.21;-185:8.82;-165:9.42;-145:10.03;-125:10.62;-105:11.21;-85:11.72;-65:12.11;-45:12.40;-25:12.59;-5:12.68;15:12.69;35:12.61;55:12.43;75:12.14;95:11.75;115:11.25;135:10.68;155:10.08;175:9.48;195:8.89;215:8.33;235:7.76;255:7.13",
+        "bridge:structure": "arch",
+        "material": "steel",
+        "why": "Outline: edges of the class 17 returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88, 10 m steps along the straight axis (heading 95.5 degrees, s increasing toward Boston); the deck is 32.5 to 32.8 m wide (t from -14.0 to +18.0 m from the axis, sidewalks and walls included) from s=-310 (Cambridge) to s=270 (Charles Circle), where the carriageways fan out; checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS). The deck crosses water from s=-240 to s=200. The roadway is humped: median of the deck returns 12.62 m at mid-river (s=-20; crest 12.7 m from s=-30 to s=40), 7.0 m at the Cambridge water edge, 8.9 m at the Boston water edge (bridge:deck:profile gives metres along the axis from bridge:origin : level, every 20 m). bridge:water is the median of 270407 class 9 returns (0.32 m, 5th to 95th percentile 0.25 to 0.39). Parapet: along both edges the returns 0.3 to 3.5 m above the roadway lie in a narrow band (median 1.25, 95th percentile 1.38 m above the median deck level, 38 to 46 returns per 10 m of edge) and the photograph shows a continuous pale stone parapet: a solid wall, 1.4 m above the roadway. Depth and kind of the spans are not visible from the lidar (only the piers' noses stand out from the deck edge) and are not given. Kind of bridge: Wikidata Q1479078 (CC0), 'instance of' steel bridge, arch bridge. The arches spring between the piers of charles-river-piers.geojson; their rise is the generic shape."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -71.0792498,
+              42.3616698
+            ],
+            [
+              -71.0788883,
+              42.3616361
+            ],
+            [
+              -71.0785269,
+              42.3616023
+            ],
+            [
+              -71.0781633,
+              42.3615847
+            ],
+            [
+              -71.0778008,
+              42.3615585
+            ],
+            [
+              -71.0774385,
+              42.3615308
+            ],
+            [
+              -71.0770761,
+              42.3615042
+            ],
+            [
+              -71.0767137,
+              42.361478
+            ],
+            [
+              -71.0763513,
+              42.3614509
+            ],
+            [
+              -71.0759896,
+              42.3614195
+            ],
+            [
+              -71.0756273,
+              42.3613918
+            ],
+            [
+              -71.0752649,
+              42.3613653
+            ],
+            [
+              -71.0749027,
+              42.3613375
+            ],
+            [
+              -71.0745405,
+              42.3613092
+            ],
+            [
+              -71.0741784,
+              42.3612802
+            ],
+            [
+              -71.0738161,
+              42.3612527
+            ],
+            [
+              -71.0734538,
+              42.3612256
+            ],
+            [
+              -71.0730913,
+              42.3611993
+            ],
+            [
+              -71.072729,
+              42.3611725
+            ],
+            [
+              -71.0723675,
+              42.3611389
+            ],
+            [
+              -71.0722481,
+              42.3611199
+            ],
+            [
+              -71.072207,
+              42.3614197
+            ],
+            [
+              -71.0723278,
+              42.3614288
+            ],
+            [
+              -71.0726904,
+              42.3614541
+            ],
+            [
+              -71.0730523,
+              42.3614838
+            ],
+            [
+              -71.0734146,
+              42.3615116
+            ],
+            [
+              -71.0737767,
+              42.3615405
+            ],
+            [
+              -71.074139,
+              42.3615679
+            ],
+            [
+              -71.0745013,
+              42.3615951
+            ],
+            [
+              -71.0748636,
+              42.3616224
+            ],
+            [
+              -71.0752259,
+              42.3616495
+            ],
+            [
+              -71.0755883,
+              42.3616769
+            ],
+            [
+              -71.0759505,
+              42.3617043
+            ],
+            [
+              -71.0763129,
+              42.3617316
+            ],
+            [
+              -71.0766751,
+              42.3617592
+            ],
+            [
+              -71.0770374,
+              42.3617867
+            ],
+            [
+              -71.0773997,
+              42.3618139
+            ],
+            [
+              -71.0777619,
+              42.3618421
+            ],
+            [
+              -71.0781242,
+              42.3618696
+            ],
+            [
+              -71.0784864,
+              42.3618976
+            ],
+            [
+              -71.0788489,
+              42.3619242
+            ],
+            [
+              -71.0792112,
+              42.3619509
+            ],
+            [
+              -71.0792498,
+              42.3616698
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "man_made": "bridge",
+        "name": "Boston University Bridge",
+        "bridge:deck": "12.3",
+        "bridge:water": "0.22",
+        "bridge:structure": "truss",
+        "bridge:parapet:height": "1.25",
+        "bridge:origin": "-71.1106560,42.3524319",
+        "bridge:heading": "6.1",
+        "bridge:deck:profile": "-85:10.77;-65:11.30;-45:11.85;-25:12.26;-5:12.44;15:12.34;35:11.92;55:11.06;75:10.23;95:9.34",
+        "bridge:truss:t": "6.3",
+        "bridge:truss:profile": "-30:15.5;-26:16.0;-22:17.4;-18:18.6;-14:19.4;-10:19.8;-6:19.9;-2:19.9;2:19.5;6:18.8;10:17.8;14:16.4;18:14.7",
+        "material": "steel",
+        "why": "Outline: edges of the class 17 returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 (heading 6.1 degrees, s increasing toward Cambridge), 17.5 to 17.9 m wide over the water (t -8.0 to +9.8), cut to s=-80 to 112; checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS). Water between s=-31 and s=71. bridge:deck is the median of the deck returns at the middle of the crossing (s=20): 12.25 m; the roadway crests at 12.47 m at s=-10 and falls to 10.8 m at s=-85 and 10.2 m at s=75 (bridge:deck:profile). bridge:water: median of 138780 class 9 returns, 0.22 m. Steel arch ribs stand above the roadway on both sides, 6.3 m either side of the axis (bridge:truss:t), from about s=-30 to s=22: the highest returns of each rib, in 4 m steps, are in bridge:truss:profile ('metres along the axis : level of the top'; apex 19.9 m, 7.4 m above the roadway, at s=-4; the ribs meet the roadway level near s=-30 and s=24), with portal bracing across the roadway at the top (photograph, lidar). Parapet: top 1.2 to 1.3 m above the roadway (95th percentile of returns within 0.5 m of the edge); open railing or wall cannot be told (sparse returns on one side, dense on the other). Depth of the spans is not measurable and is not given. Kind of bridge: Wikidata Q894601 (CC0), 'instance of' steel bridge, truss bridge. The model's ground is flat, so this short bridge cannot rise to 12 m above the water and come down again: it is drawn as high as the ramps allow, and the railway passes under it lower than measured."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -71.1106494,
+              42.3517066
+            ],
+            [
+              -71.1106303,
+              42.3518409
+            ],
+            [
+              -71.1106111,
+              42.3519752
+            ],
+            [
+              -71.1105909,
+              42.3521094
+            ],
+            [
+              -71.1105671,
+              42.3522433
+            ],
+            [
+              -71.1105461,
+              42.3523775
+            ],
+            [
+              -71.1105274,
+              42.3525118
+            ],
+            [
+              -71.110514,
+              42.3526466
+            ],
+            [
+              -71.1105039,
+              42.3527816
+            ],
+            [
+              -71.1104859,
+              42.352916
+            ],
+            [
+              -71.1104676,
+              42.3530504
+            ],
+            [
+              -71.1104492,
+              42.3531847
+            ],
+            [
+              -71.1104303,
+              42.353319
+            ],
+            [
+              -71.1104146,
+              42.3534264
+            ],
+            [
+              -71.1106269,
+              42.353444
+            ],
+            [
+              -71.1106427,
+              42.3533366
+            ],
+            [
+              -71.1106618,
+              42.3532023
+            ],
+            [
+              -71.11068,
+              42.3530679
+            ],
+            [
+              -71.1106983,
+              42.3529336
+            ],
+            [
+              -71.1107185,
+              42.3527994
+            ],
+            [
+              -71.1107407,
+              42.3526653
+            ],
+            [
+              -71.1107632,
+              42.3525313
+            ],
+            [
+              -71.1107852,
+              42.3523973
+            ],
+            [
+              -71.1108038,
+              42.3522629
+            ],
+            [
+              -71.1108053,
+              42.3521272
+            ],
+            [
+              -71.1108245,
+              42.3519929
+            ],
+            [
+              -71.110844,
+              42.3518586
+            ],
+            [
+              -71.1108633,
+              42.3517243
+            ],
+            [
+              -71.1106494,
+              42.3517066
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "man_made": "bridge",
+        "name": "Grand Junction Running Track bridge",
+        "bridge:deck": "4.6",
+        "bridge:water": "0.22",
+        "bridge:structure": "truss",
+        "bridge:origin": "-71.1100693,42.3527830",
+        "bridge:heading": "48.1",
+        "bridge:deck:profile": "-164:5.52;-148:5.55;-132:5.53;-100:5.1;-84:5.0;-52:4.82;-36:4.61;-20:4.43;-4:4.23;12:4.05;28:3.86",
+        "why": "The railway (two tracks, each on its own girder line) crosses the Charles under the Boston University Bridge, from the bank west of it to the Cambridge bank. Axis, width and level from the class 17 returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88: heading 48.1 degrees, the deck and girders 12.0 m wide in all (t -5.0 to +7.0 from the axis: deck returns at -4.6 to 5.8 east of the road bridge and -5.5 to 8 west of it, girder sides to 7.0), the track surface at 4.6 m where it passes under the road bridge (4.4 m above the 0.22 m water; about 7.8 m under the road deck), falling from 5.5 m at the west bank to 3.8 m at the east bank (bridge:deck:profile, metres along the axis from bridge:origin). The part under the road deck is hidden from above: its level is interpolated between 5.0 m (s=-84) and 4.8 m (s=-52). Extent: the OSM bridge ways of layer 2 (from s=-103.5 to 45.1). Girder tops stand 1.5 to 2.2 m above the deck (95th percentile of returns 6.1 to 6.8 m); the photograph (MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)) shows riveted lattice girders with cross bracing. Depth below the deck is not measurable."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -71.1109679,
+              42.3521304
+            ],
+            [
+              -71.1096198,
+              42.3530191
+            ],
+            [
+              -71.1097165,
+              42.3530999
+            ],
+            [
+              -71.1110647,
+              42.3522112
+            ],
+            [
+              -71.1109679,
+              42.3521304
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

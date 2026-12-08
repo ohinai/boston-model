@@ -1,0 +1,265 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "leisure": "pitch",
+    "surface": "dirt",
+    "description": "warning track",
+    "why": "The red-brown dirt of Fenway Park's warning track and the margins round the diamond, which the map leaves as plain ground: the mapped grass pitch (w813683133) stops at the grass. Outline traced on the MassGIS 15 cm leaf-off photograph of spring 2023 (credit MassGIS) along the outer edge of the dirt where it meets the stands' front walls, the Green Monster's foot and the right-field bullpen fence, then widened 0.7 m so no grey shows under the walls; cross-checked against the USGS 3D Elevation Program lidar of spring 2021, where this ground is flat at 2.1 to 2.25 m (NAVD88) and the walls rise sharply. Bare dirt, not a baseball pitch (no sport tag), so no diamond is fitted to it and the smaller grass pitch shows on top of it."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -71.0977985,
+       42.3467351
+      ],
+      [
+       -71.0978,
+       42.3470867
+      ],
+      [
+       -71.0977926,
+       42.3470899
+      ],
+      [
+       -71.0968933,
+       42.347085
+      ],
+      [
+       -71.0967526,
+       42.3470319
+      ],
+      [
+       -71.096639,
+       42.3469676
+      ],
+      [
+       -71.0965085,
+       42.3468997
+      ],
+      [
+       -71.0965055,
+       42.3468922
+      ],
+      [
+       -71.0965511,
+       42.3468089
+      ],
+      [
+       -71.0965282,
+       42.3467527
+      ],
+      [
+       -71.0964561,
+       42.3466218
+      ],
+      [
+       -71.0963724,
+       42.3464324
+      ],
+      [
+       -71.0963677,
+       42.3463926
+      ],
+      [
+       -71.0963825,
+       42.3463566
+      ],
+      [
+       -71.0964104,
+       42.3463245
+      ],
+      [
+       -71.0964866,
+       42.3462947
+      ],
+      [
+       -71.096585,
+       42.3462775
+      ],
+      [
+       -71.0966548,
+       42.346255
+      ],
+      [
+       -71.0967617,
+       42.3462455
+      ],
+      [
+       -71.0969029,
+       42.3462423
+      ],
+      [
+       -71.0970098,
+       42.3462348
+      ],
+      [
+       -71.0971142,
+       42.3461838
+      ],
+      [
+       -71.0972353,
+       42.3461618
+      ],
+      [
+       -71.097319,
+       42.34614
+      ],
+      [
+       -71.097341,
+       42.3461304
+      ],
+      [
+       -71.0974959,
+       42.3461292
+      ],
+      [
+       -71.0975223,
+       42.3461149
+      ],
+      [
+       -71.0975955,
+       42.3461088
+      ],
+      [
+       -71.0977291,
+       42.3461021
+      ],
+      [
+       -71.0978022,
+       42.3461005
+      ],
+      [
+       -71.0978079,
+       42.346102
+      ],
+      [
+       -71.0978805,
+       42.3461473
+      ],
+      [
+       -71.0979301,
+       42.3461981
+      ],
+      [
+       -71.0979494,
+       42.346283
+      ],
+      [
+       -71.097935,
+       42.3466341
+      ],
+      [
+       -71.0979325,
+       42.3466384
+      ],
+      [
+       -71.0977985,
+       42.3467351
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "barrier": "fence",
+    "height": "1.35",
+    "description": "bullpen fence",
+    "why": "The fence along the field side of Fenway Park's two bullpens (w148755799, w148755801), 1.35 m high and running the length of both strips, 2.9 m from the strips' centre lines. Measured in the USGS 3D Elevation Program lidar of spring 2021: a thin, continuous line of returns 1.31 to 1.37 m above the field at that offset along both strips. The MassGIS 2023 photograph shows it as a dark line along the dirt's edge. Its material is not visible, so it is the plain default fence."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -71.0965642,
+      42.3467959
+     ],
+     [
+      -71.0964748,
+      42.3466166
+     ],
+     [
+      -71.0963855,
+      42.3464319
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "baseball": "dugout",
+    "name": "Third-base dugout",
+    "direction": "93",
+    "length": "16",
+    "depth": "5.5",
+    "height": "0.9",
+    "why": "The third-base dugout: a low flat roof under the stands' front rows, 16 m along the field's edge from y = -1357.4 to -1373.3, 5.5 m deep, facing east (93 degrees) toward the field. Position, length, depth and facing are read from the MassGIS 15 cm leaf-off photograph of spring 2023 (credit MassGIS); the roof's top is 0.9 m above the field in the USGS 3D Elevation Program lidar of spring 2021 (its floor is about 1.1 m below the field). Everything else (the dark open front, a bench along the back, a rail) is the generic form of a dugout, not a survey."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.0979298,
+     42.3465052
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "baseball": "dugout",
+    "name": "First-base dugout",
+    "direction": "354",
+    "length": "15",
+    "depth": "4.3",
+    "height": "0.9",
+    "why": "The first-base dugout on the Van Ness Street side: a low flat roof 15 m long from x = -2836 to -2821, 4.3 m deep, facing north (354 degrees, a little west of north) toward the field. Position, length, depth and facing are read from the MassGIS 15 cm leaf-off photograph of spring 2023 (credit MassGIS); the roof's top is 0.9 m above the field in the USGS 3D Elevation Program lidar of spring 2021 (its floor is about 1.1 m below the field). Everything else (the dark open front, a bench along the back, a rail) is the generic form of a dugout, not a survey."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.0974188,
+     42.3461379
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "baseball": "on_deck_circle",
+    "name": "Third-base-side on-deck circle",
+    "diameter": "3.6",
+    "why": "A bare-dirt circle in the grass beside home plate, about 3.6 m across. Centre and size from the MassGIS 15 cm leaf-off photograph of spring 2023 (credit MassGIS): the centre of the red-brown patch. That photograph is the one to place it by: the pitcher's mound stands in it where the USGS 3D Elevation Program lidar of spring 2021 has the mound's 25 cm rise, and the model's diamond agrees with both to half a metre, while the USGS NAIP photograph of 7 July 2023 lies about 1.9 m south of them here."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.0978190,
+     42.3463179
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "baseball": "on_deck_circle",
+    "name": "First-base-side on-deck circle",
+    "diameter": "3.6",
+    "why": "A bare-dirt circle in the grass beside home plate, about 3.6 m across. Centre and size from the MassGIS 15 cm leaf-off photograph of spring 2023 (credit MassGIS): the centre of the red-brown patch. That photograph is the one to place it by: the pitcher's mound stands in it where the USGS 3D Elevation Program lidar of spring 2021 has the mound's 25 cm rise, and the model's diamond agrees with both to half a metre, while the USGS NAIP photograph of 7 July 2023 lies about 1.9 m south of them here."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.0976690,
+     42.3462041
+    ]
+   }
+  }
+ ]
+}

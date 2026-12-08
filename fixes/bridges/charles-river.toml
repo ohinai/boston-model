@@ -1,0 +1,57 @@
+# Longfellow Bridge: the map's width=30.5 on three carriageway ways is the whole bridge (deck 32.7 m wide
+# edge to edge in the USGS lidar), not one carriageway. Widths below are read across the carriageways in the
+# MassGIS 15 cm leaf-off photograph of 2023 (credit MassGIS) between the kerb and the median/track edge, 6.0 to 6.3 m.
+# They are good to about 0.5 m (the photograph leans on a deck 12 m above the water).
+
+["w244444287"]
+why = "Longfellow Bridge north-east carriageway (Boston-bound lanes and bike lane): about 6.3 m kerb to the track reservation, measured across the carriageway in the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the deck is 32.7 m edge to edge in the USGS lidar of spring 2021."
+set = { width = "6.3" }
+
+["w1501638153"]
+why = "Same north-east carriageway of the Longfellow Bridge (second way of it): about 6.3 m wide, MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { width = "6.3" }
+
+["w1228698551"]
+why = "Longfellow Bridge south-west carriageway: about 6.0 m wide (two lanes' worth with the bike lane marking), the map's 30.5 m is the whole bridge; measured in the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { width = "6.0" }
+
+["w244444288"]
+why = "Longfellow Bridge south-west carriageway (second way of it): about 6.0 m wide, the map's 30.5 m is the whole bridge; MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { width = "6.0" }
+
+["w1269161480"]
+why = "Longfellow Bridge south-west carriageway on the Boston approach: the map's 30.5 m is the whole bridge; the bridge's carriageways measure about 6.0 m in the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS). The approach itself was not measured separately."
+set = { width = "6.0" }
+
+["w817775844"]
+why = "Longfellow Bridge north-east sidewalk: about 4.2 m from the kerb to the outer parapet's inner face, MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the map has 3. The deck's solid parapet adds about 1 m beyond it (deck 32.7 m in the USGS lidar of spring 2021)."
+set = { width = "4.2" }
+
+["w810642367"]
+why = "Longfellow Bridge south-west sidewalk (no width in the map): about 4.2 m from the kerb to the parapet, MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the south-west side is a pair of pale strips (1.5 m and 2 m) split by a thin dark line, so this is the least certain width here."
+set = { width = "4.2" }
+
+# The four pier towers. The map says 31.3 m. In the USGS lidar of spring 2021 (public domain; USGS 3D Elevation
+# Program; levels in metres NAVD88) the shaft's top edge is at 26.9 m and a low dome rises from it: the returns'
+# medians are 27.3 m at 2 to 2.5 m from the middle, 28.4 m at 1.5 to 2 m and 28.9 m at 1 to 1.5 m, which is a dome of
+# about 2.4 m, with a finial on top (30.3 to 30.4 m within 1 m of the middle; the 99th percentile of each tower's 725
+# to 822 returns is 30.0 to 30.3 m). The water beside the bridge is 0.32 m (median of class 9), so the dome's top
+# stands 29.0 m above the water the tower stands in; the finial, about 1.1 m more, is not drawn. The outlines match
+# the lidar to 0.4 m. Walls and dome are pale stone in the MassGIS 15 cm leaf-off aerial photograph of 2023
+# (credit MassGIS), like the piers they stand on.
+
+["w817410123"]
+why = "Tower of the Longfellow Bridge, measured in the USGS lidar of spring 2021 (775 returns): the shaft's top edge at 26.9 m NAVD88, a dome of about 2.4 m on it and a finial to 30.4 m, over water at 0.32 m; so the dome's top is 29.0 m above the water (the map has 31.3) and the finial is not drawn. Pale stone walls and dome: MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { height = "29.0", "roof:shape" = "dome", "roof:height" = "2.4", "building:material" = "stone", "roof:material" = "stone" }
+
+["w817410124"]
+why = "Tower of the Longfellow Bridge, measured in the USGS lidar of spring 2021 (822 returns): the shaft's top edge at 26.9 m NAVD88, a dome of about 2.4 m on it and a finial to 30.3 m, over water at 0.32 m; so the dome's top is 29.0 m above the water (the map has 31.3) and the finial is not drawn. Pale stone walls and dome: MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { height = "29.0", "roof:shape" = "dome", "roof:height" = "2.4", "building:material" = "stone", "roof:material" = "stone" }
+
+["w817410125"]
+why = "Tower of the Longfellow Bridge, measured in the USGS lidar of spring 2021 (728 returns): the shaft's top edge at 26.9 m NAVD88, a dome of about 2.4 m on it and a finial to 30.4 m, over water at 0.32 m; so the dome's top is 29.0 m above the water (the map has 31.3) and the finial is not drawn. Pale stone walls and dome: MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { height = "29.0", "roof:shape" = "dome", "roof:height" = "2.4", "building:material" = "stone", "roof:material" = "stone" }
+
+["w817410126"]
+why = "Tower of the Longfellow Bridge, measured in the USGS lidar of spring 2021 (725 returns): the shaft's top edge at 26.9 m NAVD88, a dome of about 2.4 m on it and a finial to 30.4 m, over water at 0.32 m; so the dome's top is 29.0 m above the water (the map has 31.3) and the finial is not drawn. Pale stone walls and dome: MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+set = { height = "29.0", "roof:shape" = "dome", "roof:height" = "2.4", "building:material" = "stone", "roof:material" = "stone" }

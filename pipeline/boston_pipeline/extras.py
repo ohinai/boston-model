@@ -7,6 +7,8 @@ Each module named in MODULES may define any of these, and is skipped if it does 
   rules matched. `kind` must be in some module's `SHAPES`.
 - `objects(scene) -> list[Object]`: objects made from the rest of the scene (the goals of a pitch, the light towers of a stadium),
   which `tiles.build_context` adds to the scene's own, each placed in the tile it stands in.
+- `paint(scene) -> list[(polygon, colour, lift)]`: flat paint on the ground in world metres (a bullpen's dirt pads, an on-deck
+  circle), which `sports.plan` adds to the pitches' own lines and dirt: drawn in the `markings` layer, `lift` metres up, not solid.
 
 The modules import `furniture` and `features`, so they are loaded on first use, not at import time.
 """
@@ -16,7 +18,7 @@ from __future__ import annotations
 import importlib
 from functools import lru_cache
 
-MODULES = ("sports", "playgrounds", "stadium")
+MODULES = ("sports", "playgrounds", "ballfield", "boards", "stadium")
 
 
 @lru_cache(maxsize=None)
@@ -58,6 +60,15 @@ def objects(scene) -> list:
     made: list = []
     for module in loaded():
         make = getattr(module, "objects", None)
+        if make:
+            made.extend(make(scene))
+    return made
+
+
+def paint(scene) -> list:
+    made: list = []
+    for module in loaded():
+        make = getattr(module, "paint", None)
         if make:
             made.extend(make(scene))
     return made

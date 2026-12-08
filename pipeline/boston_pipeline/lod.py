@@ -12,9 +12,11 @@ I = floor(tx / SUPER)), because a city has thousands of tiles and thousands of t
 scale. Inside a file each cell is its own glTF node, `cell_<tx>_<ty>`, positioned relative to the super
 tile's south-west corner, with its two meshes (`lod_land`: buildings, trees and the ground, lawn and carriageway
 polygons; `lod_water`) as its children. There is no data file, no feature ids and no object lists: a cell
-cannot be picked, walked on or asked about. Every layer is vertex-coloured and flat-shaded, and every
-surface is at height 0 (the model is flat; the full tiles' 12 cm road and 60 cm water steps are invisible
-from where the cells are seen, and would only add things for the depth buffer to fight over).
+cannot be picked, walked on or asked about. Every layer is vertex-coloured and flat-shaded. The land is all
+at height 0 (the model is flat; the full tiles' 12 cm road step is invisible from where the cells are seen,
+and would only add things for the depth buffer to fight over). The water lies at the full tiles' water level
+(tiles.WATER_Z, 60 cm down): a river runs through full tiles and cells alike, and a cell's water at 0 beside
+a tile's at -0.6 m left a step across the open water that showed as a pale line, with the land far below seen through it.
 
 What is matched to the full tiles, so the swap is not conspicuous:
   * Footprints are simplified (about 1.5 m at most, and less for a small building, keeping the area within a few
@@ -45,14 +47,14 @@ from shapely.strtree import STRtree
 
 from . import world
 from .city3d import wall_rise
-from .features import MULCH_PARKS, Building, polygons_of, storey_height
+from .features import MULCH_PARKS, Building, polygons_of, storey_height, windowless
 from .gltf import Material, write_glb_cells
 from .markings import ASPHALT
 from .mesh import FLOOR_HEIGHT, MAX_STOREYS, Mesh, MeshBuilder, add_walls, colour_bytes, srgb_to_linear, triangulate
 from .pavilions import roof_shape
 from .roofs import _plan as _roof_plan  # the eaves and the top of a pitched roof, without its triangles
 from .tiers import prisms
-from .tiles import ATTRIBUTION, COVERS, MATERIALS as TILE_MATERIALS, Context, _partition
+from .tiles import ATTRIBUTION, COVERS, MATERIALS as TILE_MATERIALS, WATER_Z, Context, _partition
 from .trees import TreeShape, describe
 
 LEVEL = 1
@@ -285,7 +287,8 @@ def add_buildings(builder: MeshBuilder, buildings: list[Building], origin) -> No
             rise = (wall_rise(building.shells) if building.shells else None) or (building.height if building.tiers else block_top) - bottom
             storey = storey_height(building.tags, rise)  # as tiles.py counts the rows
             floors = max(1, round((block_top - bottom) / (storey or FLOOR_HEIGHT)))
-            add_walls(builder, footprint, bottom, block_top, origin, far_wall_colour(building.wall_colour, floors))
+            plain = windowless(building.tags) and not building.shells and not building.tiers  # no windows to darken it (tiles.py)
+            add_walls(builder, footprint, bottom, block_top, origin, colour_bytes(building.wall_colour) if plain else far_wall_colour(building.wall_colour, floors))
             add_flat_checked(builder, footprint, block_top, origin, colour_bytes(building.roof_colour))
 
 
@@ -408,7 +411,8 @@ def add_surfaces(land: MeshBuilder, water: MeshBuilder, ctx: Context, tile_box: 
     for polygon, (layer, colour) in simplify_coverage(pieces):
         for part in polygons_of(polygon):
             if part.area >= 0.5:
-                add_flat_checked(water if layer == "lod_water" else land, part, 0.0, origin, colour_bytes(colour))
+                wet = layer == "lod_water"
+                add_flat_checked(water if wet else land, part, WATER_Z if wet else 0.0, origin, colour_bytes(colour))
 
 
 # --- cells and files --------------------------------------------------------------------------------------------
@@ -422,6 +426,8 @@ def build_cell(ctx: Context, tx: int, ty: int) -> list[tuple[Mesh, Material]]:
     add_surfaces(builders["lod_land"], builders["lod_water"], ctx, shapely.box(*bounds), origin)
     add_buildings(builders["lod_land"], ctx.buildings.get((tx, ty), []), origin)
     add_trees(builders["lod_land"], ctx.trees.get((tx, ty), []), origin)
+    if ctx.spans is not None:  # a raised bridge is a landmark from afar: its deck and sides, in one colour (see spans.py)
+        ctx.spans.add(builders["lod_land"], (tx, ty), "far", origin)
     return [(builders[name].finish(), MATERIALS[name]) for name in LAYER_ORDER if not builders[name].empty]
 
 

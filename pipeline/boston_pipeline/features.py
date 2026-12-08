@@ -333,6 +333,8 @@ class Scene:
     pois: list[Point] = field(default_factory=list)
     places: list[Point] = field(default_factory=list)  # every shop and eating place with a shop front, named or not (see `shop_place`)
     outlines: list[Building] = field(default_factory=list)  # building outlines not drawn because they contain parts (stadium.py reads a stadium's)
+    spans: list[Area] = field(default_factory=list)  # `man_made=bridge` areas: the outline of a bridge's deck (spans.py)
+    piers: list[Point] = field(default_factory=list)  # `bridge:support=pier` points: where a bridge's piers stand (spans.py)
 
 
 def parse_length(value) -> float | None:
@@ -752,6 +754,21 @@ def storey_height(tags: dict, rise: float) -> float | None:
     return storey if STOREY_RANGE[0] <= storey <= highest else None
 
 
+# A structure with no windows. The map has a chimney, a stack, a tank, a silo or a bridge's tower as a building
+# (`building=yes` with `man_made=*`), and drawn like one it got rows of office windows up its shaft. Its walls are plain,
+# unless the map counts storeys in it (`building:levels`, or the project's `facade:storeys`): a tower with storeys is a building.
+WINDOWLESS = {"tower", "chimney", "stack", "smokestack", "storage_tank", "silo", "cooling", "cooling_tower", "water_tower"}
+
+
+def windowless(tags: dict) -> bool:
+    """Whether the tags say a building is a structure with plain walls (see WINDOWLESS)."""
+    return (
+        str(tags.get("man_made", "")).strip().lower() in WINDOWLESS
+        and not tags.get("building:levels")
+        and not tags.get(STOREYS_TAG)
+    )
+
+
 def shopless(tags: dict) -> bool:
     """Whether the tags say a building is no place for a shop front (see SHOPLESS_BUILDINGS)."""
     return (
@@ -1011,7 +1028,7 @@ def _add_way(scene: Scene, ident: str, tags: dict, coords: np.ndarray) -> None:
                     Way(ident, LineString(coords), "platform", "path", 3.0, tags.get("name"), tags, path_cover(tags))
                 )
         elif len(coords) >= 2:
-            scene.ways.append(Way(ident, LineString(coords), tags["railway"], "rail", RAIL_WIDTH, tags.get("name"), tags))
+            scene.ways.append(Way(ident, LineString(coords), tags["railway"], "rail", RAIL_WIDTH, tags.get("name"), tags, bridge=tags.get("bridge", "no") != "no"))
     elif tags.get("natural") == "coastline":
         if len(coords) >= 2:
             scene.coastlines.append(LineString(coords))
@@ -1029,6 +1046,9 @@ def _add_area(scene: Scene, ident: str, tags: dict, polygons: list[Polygon]) -> 
     if not polygons or _is_underground(tags):
         return
     cover = ""
+    if tags.get("man_made") == "bridge":  # the outline of a bridge: spans.py raises the ways on it
+        scene.spans.extend(Area(ident, polygon, tags) for polygon in polygons)
+        return
     if tags.get("natural") == "water" or tags.get("waterway") in ("dock", "riverbank"):
         surface = "water"
         if tags.get("edge") == "kerb":
@@ -1066,6 +1086,8 @@ def classify(elements: list[dict]) -> Scene:
             x, y = (float(v) for v in world.to_local(element["lon"], element["lat"]))
             if tags.get("highway") in ("crossing", "stop"):  # kept as well as, not instead of, whatever else the node is
                 scene.roadnodes.append(Point(ident, x, y, kind=tags["highway"], tags=tags))
+            if tags.get("bridge:support") == "pier":  # a bridge's pier (spans.py); the node may also be on the bridge's way
+                scene.piers.append(Point(ident, x, y, tags=tags))
             if tags.get("natural") == "tree":
                 scene.trees.append(Point(ident, x, y, tags=tags))
             elif tags.get("highway") == "traffic_signals":

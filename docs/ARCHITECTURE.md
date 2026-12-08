@@ -94,7 +94,7 @@ with the same name:
 | `furniture` | Benches, lamp posts, litter bins, drinking fountains, flagpoles, traffic signals, stop signs, post boxes, bicycle racks and bus stops, with per-vertex colour | |
 | `monuments` | Statues, sculptures, memorials, monuments, plaques and fountains. Placeholders of the right kind and size in the right place, not likenesses | |
 | `figures` | Hand-made statue figures from `assets/` (today the equestrian statues), with per-vertex colour. Solid, casts shadows, and is shaded smooth by the viewer, so its parts need welded shared vertices. The pedestal stays in `monuments` | |
-| `bridges` | Raised footbridge decks with railings, and the stone piers of things standing in the water beside them | up to about 2 m |
+| `bridges` | Raised footbridge decks with railings, and the stone piers of things standing in the water beside them. Road and rail bridges over water (`spans.py`): the deck with its carriageway, tracks and sidewalks, kerbs, fascia, underside, piers, abutments, parapets and any ribs above the roadway, with per-vertex colour. Solid: a walker crosses on the deck. Each slice of a deck is in the tile its middle lies in | footbridges up to about 2 m; road bridges to their measured height above the water |
 | `barriers` | Fences, walls, retaining walls, hedges, post-and-chain fences, guard rails, kerbs and rows of bollards, with per-vertex colour. Solid. Bollards on their own and stone blocks are in `furniture` | up to about 1.2 m by default |
 
 Clients may rely on these names. The browser viewer uses them to decide what is
@@ -177,7 +177,12 @@ piece of furniture, monument, raised bridge, fence and wall. Each entry has `id`
 `sculpture`, `monument`, `fountain`, `bridge`, or a barrier: `fence`, `chain`,
 `wall`, `retaining_wall`, `hedge`, `guard_rail`, `kerb`, `bollards` or `gate`), `pos`,
 and where known `name`. A barrier is listed once per tile, at the middle of its
-longest piece. A tree also has
+longest piece. The modules behind `extras.py` add kinds of their own: on a pitch
+`hoop`, `goal`, `goalpost`, `net` and `backstop`; in a playground or a park `play_swing`,
+`play_slide`, `play_frame`, `play_seesaw`, `play_spring`, `play_sandpit`, `picnic_table`,
+`chess_table`, `bbq`, `toilets` and `open_gazebo`; at a ballpark `foul_pole`, `light_tower`,
+`landmark_sign`, `dugout`, `ballpark_board` and `on_deck_circle` (a position only: the
+circle is paint on the ground). A tree also has
 `species` (a common name) and `height` in metres. The height is an estimate
 unless the data gave one. It also has `trunk`, the radius in metres of its drawn
 trunk at 1.3 m (absent when no trunk is drawn). `areas` lists the named parks, gardens, pitches and
@@ -205,10 +210,12 @@ kilometres without loading every tile. The build writes it after the tiles (`lod
   `J = floor(ty / 4)`. `boston` has 36 of them, about 17 MB (11% of the full tiles' size).
 - **Nodes.** Each base tile is its own node, `cell_<tx>_<ty>`, translated from the super tile's south-west corner (glTF axes,
   like a tile's own file), so a client can hide one cell at a time. A cell with nothing in it has no node. Each node has two
-  meshes: `lod_land` (buildings, tree crowns, ground, lawn, roads: vertex colours, flat shaded) and `lod_water`.
+  meshes: `lod_land` (buildings, tree crowns, ground, lawn, roads: vertex colours, flat shaded) and `lod_water`. The two
+  names repeat in every cell of a file and loaders make object names unique (three.js turns the second `lod_water` into
+  `lod_water_1`), so a client tells the layers apart by the mesh's material, which is named `lod_land` or `lod_water` too.
 - **Content.** Buildings are extruded from simplified footprints (sheds under 60 m2 and 6 m tall are dropped, a pitched roof is
   flat at the eaves plus 40% of its rise, a building whose roof steps is one block per roof height, wall colour is the far tint the facade shader fades to). The flat surfaces are the
-  full tiles' own cut, non-overlapping, at z = 0 and cut at tile edges, simplified to 3 m as one coverage so shared edges stay
+  full tiles' own cut, non-overlapping, the land at z = 0 and the water at the full tiles' water level (z = -0.6, so open water has no step where a cell meets a full tile), cut at tile edges, simplified to 3 m as one coverage so shared edges stay
   shared. Trees of 6 m crown or more are 8-triangle double pyramids. Paths narrower than 4 m, rail, furniture, barriers, paint
   and monuments are left out. There is no semantics file, no feature ids and nothing to collide with or pick.
 - **In `tileset.json`.** `extras.lod = {"levels": [{"level": 1, "super": 4, "tiles": [{"uri": "lod1/I_J.glb", "super":
@@ -278,9 +285,19 @@ stated `direction` always wins. A footbridge that
 crosses water on its own is raised in a gentle arch over the water (2.5% of the
 raised length, between 0.3 and 0.8 m), and the water continues beneath it. The
 parts of the bridge way that lie on the banks stay ordinary path, so paths that
-run along the bank can still cross. Bridges over roads and
-rail, road bridges and their sidewalks stay at ground level until the model has
-levels.
+run along the bank can still cross.
+
+Road and rail bridges over water are raised by [`spans.py`](../pipeline/boston_pipeline/spans.py). The ways that
+cross together (carriageways, tracks, sidewalks) are one *span*, worked out once for the whole scene in world metres:
+its deck from the water's edge to the water's edge, its height (`bridge:deck` less `bridge:water`, or 2% of its
+length), a profile that rises from the bank no steeper than 7%, runs level and comes down again, piers, and where
+the structure is open. The deck is cut into slices across the bridge (every 3 m on the ramps), flat between one
+cross-section and the next, and each slice is drawn in the tile its middle lies in, so a bridge that crosses many
+tiles has no seam and no tile draws another's part. The ground layers leave out the carriageway, track and paths
+under a deck, the road's paint is draped on it in `markings`, and `lod.py` adds a one-colour copy of the deck and
+piers to the far view's land. Because the ground is flat, the ramps stand in for banks that really lie several
+metres above the water: with terrain the deck keeps its measured level and the ramps go. Bridges over roads and
+rail stay at ground level until the model has levels.
 
 Barriers come from `barrier` ways in the OpenStreetMap download (fence, wall,
 retaining wall, hedge, chain, guard rail, kerb, bollard and city wall), with
@@ -454,6 +471,7 @@ where the city is edited.
   16-bit indices where they fit. Quantisation and mesh compression are standard
   glTF extensions and are not applied yet.
 - **Tree crowns are not solid** (trunks are) and tree sizes are estimates.
-  Bridges over roads and rail, road bridges and tunnels are not modelled.
+  Bridges over roads and rail, and tunnels, are not modelled. A road bridge over water comes down to flat banks on
+  ramps that are not there in the city.
 - **Overpass for downloads.** Fine for a district. A whole-city build should
   read a regional extract instead.

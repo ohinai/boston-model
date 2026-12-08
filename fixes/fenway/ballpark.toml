@@ -6,21 +6,9 @@
 why = """The stands of Fenway Park. Seat treads (the surface seen from the air) are rust-red in the USGS NAIP photograph of 7 July 2023, about (160, 100, 80) in the south and west stands; the seat backs, which only a walker in the stands sees, are dark green (the project owner's brief). The outside is red-brown brick."""
 set = { "building:colour" = "#86442f", "seat:colour" = "#1f4a36", "seat:tread" = "#9d5d49" }
 
-["w813683142"]
-why = "The third-base grandstand roof is pale blue-green standing-seam metal, about (170, 206, 215) in the USGS NAIP photograph of 7 July 2023 (the data says 'teal', which the model does not know)."
-set = { "building:colour" = "#86442f", "roof:colour" = "#9fc4cc" }
-
-["w813683144"]
-why = "The first-base grandstand roof along Van Ness Street is the same pale blue-green metal, about (170, 206, 215) in the USGS NAIP photograph of 7 July 2023."
-set = { "building:colour" = "#86442f", "roof:colour" = "#9fc4cc" }
-
 ["r18354424"]
 why = "The right-field corner's roof is the same pale blue-green metal (USGS NAIP photograph of 7 July 2023)."
 set = { "building:colour" = "#86442f", "roof:colour" = "#9fc4cc" }
-
-["w813683143"]
-why = "The grandstand behind home plate has a pale grey roof with a dark roof deck on top, light grey (about 205, 210, 212) in the USGS NAIP photograph of 7 July 2023 (the data says 'black')."
-set = { "building:colour" = "#86442f", "roof:colour" = "#c9ced1" }
 
 ["w813710192"]
 why = "Right-field corner building: red-brown brick, like the rest of the park."
@@ -43,13 +31,31 @@ why = "The low wing along Jersey Street (two storeys) is red-brown brick, like t
 set = { "building:colour" = "#86442f" }
 
 ["w813683134"]
-why = "The right-field bleachers have dark green seats with grey aisles in the USGS NAIP photograph of 7 July 2023 (about (95, 100, 85) in shade), and a grey roof."
-set = { "seat:colour" = "#1f4a36", "seat:tread" = "#6f766f", "building:colour" = "#86442f" }
+why = """The right-field bleachers have dark green seats with grey aisles in the USGS NAIP photograph of 7 July 2023 (about (95, 100, 85) in shade). Their rake and height are from the USGS lidar of spring 2021: along rays across the stand from the pitch edge to its back (azimuths 28 to 90 degrees) the top surface rises from 2 to 2.6 m at the front to 10.4 to 11.1 m at the back, about 0.33 m for each metre of run (0.18 along the southern end); the City's lidar-derived height of 6.8 m is only the lowest roof return."""
+set = { "height" = "11.1", "stand:rake" = "0.33", "seat:colour" = "#1f4a36", "seat:tread" = "#6f766f", "building:colour" = "#86442f" }
 
 ["r11192244"]
 why = "The right-field corner seats are rust-red in the USGS NAIP photograph of 7 July 2023 (as the data says, colour red), with green seat backs like the rest of the park."
 set = { "seat:colour" = "#1f4a36", "seat:tread" = "#a5604d" }
 
 ["w813683146"]
-why = "The Green Monster is a dark green wall: 37 ft 2 in (11.33 m) in the data, with its hand-operated scoreboard in the middle. Painted green is the kind of thing; its scoreboard is drawn as a dark panel with pale lines."
-set = { "building:colour" = "#245a3f", "stand:scoreboard" = "yes" }
+why = """The Green Monster is a dark green wall: 37 ft 2 in (11.33 m) in the data; the USGS lidar of spring 2021 puts its top at 11.5 m above the field (profiles across it at five places along it). Behind the top edge the lidar shows a seat deck: its surface rises from 10.8 m at 1.2 m behind the field edge to 13.3 m at 5.2 m, then runs level at 13.4 m to its back edge 7.0 m behind the field edge, where it falls straight to Lansdowne Street (2 to 3 m above the field); the mapped outline is 5.1 m deep, so the deck stands 2.2 m behind it (the mapped barrier wall way along Lansdowne Street lies on that back edge). The scoreboard is generic (a long low board at the foot of the wall: its size is not measured)."""
+set = { "building:colour" = "#245a3f", "stand:scoreboard" = "yes", "stand:seat_top" = "13.4", "stand:back" = "2.2" }
+
+# --- The upper levels, measured on the USGS lidar point cloud of spring 2021 (credit the USGS 3D Elevation Program) ---------------
+# All heights are metres above the field (NAVD88 2.24 m, the median of the ground returns in the outfield). Method: the highest return
+# per 1 m cell along rays from the field's centre (-2830, -1376) and across each part, read where the roof first reaches 5, 10, 14 and 22 m
+# and where each part's mapped outline lies on the same ray. The lidar sees the top of what stands, so what is under a roof is not
+# measured: the shapes drawn under the roofs are the generic ones in stadium.py.
+
+["w813683142"]
+why = """The third-base grandstand. USGS lidar of spring 2021, rays at azimuths 255 to 295 degrees from the field's centre: the lower deck's rows rise from about 0.6 m at the pitch edge to 2.6 m at the back (the last uncovered row, 59 m out), then a front rail at 11.6 m, then the roof's front edge at 16.5 m about 6.8 m in front of the mapped outline, sloping up to 18.9 m over about 5 m, and a flat roof at 25.0 to 25.1 m behind it up to the outline. The City's survey says 16.6 m, which is the canopy, not the roof. The roof is pale blue-green standing-seam metal, about (170, 206, 215) in the USGS NAIP photograph of 7 July 2023."""
+set = { "height" = "25.1", "stand:roof_front" = "16.5", "stand:canopy" = "6.8", "stand:upper_front" = "11.6", "stand:lower_top" = "2.6", "building:colour" = "#86442f", "roof:colour" = "#9fc4cc" }
+
+["w813683144"]
+why = """The first-base grandstand along Van Ness Street. USGS lidar of spring 2021, rays at azimuths 140 to 195 degrees from the field's centre: the lower deck's rows rise to 2.9 m at the back, a front rail at 11.7 m, the roof's front edge at 16.5 m about 5.7 m in front of the mapped outline, sloping up to about 19 m, and a flat roof at 24.8 to 25.1 m behind it. The City's survey says 16.6 m, which is the canopy. The roof is the same pale blue-green metal, about (170, 206, 215) in the USGS NAIP photograph of 7 July 2023."""
+set = { "height" = "25.1", "stand:roof_front" = "16.5", "stand:canopy" = "5.7", "stand:upper_front" = "11.7", "stand:lower_top" = "2.9", "building:colour" = "#86442f", "roof:colour" = "#9fc4cc" }
+
+["w813683143"]
+why = """The grandstand behind home plate. USGS lidar of spring 2021, rays at azimuths 205 to 250 degrees from the field's centre: the lower deck's rows rise to 2.3 m at the back, and about 1 m in front of the mapped outline the front of the block stands up in ledges, each a band of returns within 2 m of the same plane: at 11.1 m (334 returns), at 20.1 m (672 returns, the strongest: the front edge of the top level) and the roof's edge at 26.7 m (the median of 1,373 returns; a plateau of 29 to 31 m stands further back and is not drawn). Fewer returns lie at 16.6 m and 24.0 m. The City's survey says 25.3 m. So the upper level's rail is drawn at 11.1 m, the edge above the opening at 20.1 m and the glazed block from there to the roof at 26.7 m; what stands between the ledges (seats, glass) is not measured and is the generic shape. The roof is pale grey with a dark roof deck on top, about (205, 210, 212) in the USGS NAIP photograph of 7 July 2023 (the data says 'black')."""
+set = { "height" = "26.7", "stand:roof_front" = "20.1", "stand:canopy" = "1.0", "stand:upper_front" = "11.1", "stand:lower_top" = "2.3", "building:colour" = "#86442f", "roof:colour" = "#c9ced1" }

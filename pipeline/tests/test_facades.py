@@ -152,6 +152,39 @@ def test_a_few_short_facets_are_not_a_curve():
     assert CURVE_MIN > 1.0
 
 
+def test_a_chimney_a_tank_or_a_bridge_tower_has_plain_walls(tmp_path):
+    from boston_pipeline.features import windowless
+
+    assert windowless({"building": "yes", "man_made": "chimney"}) and windowless({"man_made": "tower", "tower:type": "fortification"})
+    assert not windowless({"building": "yes"}) and not windowless({"man_made": "bridge"})
+    assert not windowless({"man_made": "tower", "building:levels": "9"})  # a tower with storeys is a building
+    assert not windowless({"man_made": "tower", "facade:storeys": "4"})
+    # A blank wall carries UV (0, 0) throughout, like the wall under a gable.
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    add_walls(builder, box(0, 0, 9, 6), 0.0, 14.0, np.zeros(2), colour_bytes("#ffffff"), facade=True, blank=True)
+    assert not builder.finish().uvs.any()
+    # In a tile: the chimney's walls are blank, the house's beside it are not.
+    scene = Scene()
+    scene.buildings.append(Building("w1", box(100, 100, 104, 104), 30.0, 0.0, "height", "#9a948a", "#5a5a5c", {"building": "yes", "man_made": "chimney"}))
+    scene.buildings.append(Building("w2", box(150, 100, 159, 106), 14.0, 0.0, "height", "#8a4b3c", "#5a5a5c", {"building": "yes"}))
+    build(scene, [(0, 0)], tmp_path, {"name": "Test"}, None)
+    data = (tmp_path / "tiles" / "0_0.glb").read_bytes()
+    json_length, _ = struct.unpack_from("<I4s", data, 12)
+    document = json.loads(data[20 : 20 + json_length])
+    binary = data[28 + json_length :]
+    walls = [m for m in document["meshes"] if m["name"] == "building_walls"][0]["primitives"][0]
+
+    def read(name, kind, width):
+        accessor = document["accessors"][walls["attributes"][name]]
+        view = document["bufferViews"][accessor["bufferView"]]
+        return np.frombuffer(binary, kind, accessor["count"] * width, view["byteOffset"]).reshape(-1, width)
+
+    uv, position = read("TEXCOORD_0", np.float32, 2), read("POSITION", np.float32, 3)
+    chimney = position[:, 0] < 120.0
+    assert chimney.any() and not uv[chimney].any()
+    assert uv[~chimney].any()
+
+
 def test_the_tile_writes_the_encoded_uvs_for_buildings(tmp_path):
     scene = Scene()
     scene.buildings.append(Building("w1", box(100, 100, 109, 106), 14.0, 0.0, "height", "#8a4b3c", "#5a5a5c", {"building": "yes"}))

@@ -84,12 +84,19 @@ def test_the_modules_hooks_are_found_by_extras():
 
 @pytest.mark.parametrize(
     "tags",
-    [{"sport": "multi"}, {"covered": "yes"}, {"location": "rooftop"}, {"sport": "a;b;c;d"}, {"sport": "tennis", "leisure": "park"}, {"description": "bullpen"}],
+    [{"sport": "multi"}, {"covered": "yes"}, {"location": "rooftop"}, {"sport": "a;b;c;d"}, {"sport": "tennis", "leisure": "park"}],
 )
 def test_a_pitch_that_is_not_for_one_game_or_is_covered_is_bare(tags):
     area = Area("w1", _court(100, 100, 23.77, 10.97), {"leisure": "pitch", "sport": "tennis", **tags}, "pitch")
     _, plan = _plan(area)
     assert not plan.polygons and not plan.objects and not plan.nets
+
+
+def test_a_bullpen_gets_no_games_lines_only_the_paint_another_module_makes_for_it():
+    area = Area("w1", _court(100, 100, 23.77, 10.97), {"leisure": "pitch", "sport": "tennis", "description": "bullpen"}, "pitch")
+    scene, plan = _plan(area)
+    assert not plan.objects and not plan.nets and not plan.counts and not plan.drawn  # no court is laid out on it
+    assert plan.polygons == [piece for piece, _, _ in extras.paint(scene)]  # the pads, mound and plate of ballfield.py (extras.paint)
 
 
 # --- tennis ------------------------------------------------------------------------------------------------------

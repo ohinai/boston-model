@@ -151,8 +151,8 @@ recognises them at eye level.
   inventories do not cover (the Fens, the Esplanade, the Riverway, the Greenway,
   Columbus Park, the Southwest Corridor, Cambridge). 190 trees that stood inside
   buildings were dropped, and 81 Brookline records of trees that are gone.
-  Still open: running tracks, batting cages, dugouts, bleachers, Fenway's
-  warning track, netting and press box, pergolas, the Mall's missing statues,
+  Still open: running tracks, batting cages, dugouts and bleachers at the other
+  fields, Fenway's netting, pergolas, the Mall's missing statues,
   species for the trees found from above, trees in private yards (the inventories
   cover street and park trees only), and parks outside the area (Cambridge's
   Science Park, Cypress Street Playground's west side).
@@ -232,6 +232,63 @@ recognises them at eye level.
   - Ten more monuments have heights from the lidar (the Hooker and Sumner statues, the Ether Monument, the Japanese
     Lantern, the Hamilton statue, and on the Common and the State House grounds); the Beacon Hill Eagle Monument is
     a plain column of 17.4 m (`column=plain`), not a block.
+- **Far water, and Fenway Park (fifth round, 8 December 2026).**
+  - Water no longer changes colour as a walker comes near it. The viewer told the far copy's water by its mesh's name,
+    and the loader renames names that repeat within a file, so all but one cell of each far file was drawn in a plain
+    dark blue with no sky in it. It is told by its material now (`web/src/lod.ts`). The far copy's water also lies at
+    the full tiles' level, 0.6 m down, where it stood above them and left a pale line across open water (`lod.py`).
+  - `boston-pipeline build boston --around LAT,LON --size METRES --out DIR` builds only the tiles round one place
+    (16 tiles in two minutes), for looking at a change before the full build.
+  - Fenway Park's field (`ballfield.py`, `fixes/fenway/field.*`): the warning track, where the map's pitch stopped at
+    the grass and left grey ground (traced on the MassGIS photograph of 2023), both dugouts, the two bullpens with
+    their dirt pads, mound, plate and the fence along them, and the on-deck circles. The diamond was checked against
+    the pitcher's mound in the lidar: within half a metre.
+  - Its stands (`stadium.py`, `fixes/fenway/ballpark.toml`): the three grandstands are drawn in levels measured in the
+    lidar, where each was a blank dark box: the uncovered rows at their real, gentler rake, the upper level's rail, an
+    opening with columns, the roof's edge and canopy, and a glazed block up to the roof. The bleachers rise to their
+    measured 11.1 m, the arched brick wall that faced the field at centre field is gone, and the Green Monster has
+    seats on top (to 13.4 m), a rail, a street face and a long low scoreboard.
+  - Eight light towers where there were three guessed ones about 30 m out of place: each lamp bank's position, length,
+    height and top are from the lidar, and each was checked in the MassGIS photographs. The board above the
+    centre-field bleachers is a plain dark panel on a steel frame (`boards.py`), and both foul poles moved to where
+    the lidar has them (23.6 m and 19.6 m tall).
+  - Still open at Fenway: the covered grandstand under the upper level is a striped face, not rows going back under a
+    roof; what stands between a stand's measured levels (seats or glass) is the generic shape, as are the scoreboard
+    and the Monster's street face; the board's lower edge is the lowest catwalk the lidar saw behind it, not its
+    measured foot; the right-field roof bank is a truss and is drawn on a short mast; which end of a bullpen has the
+    mound is a guess; netting and the bullpens' benches are not drawn; the low concourse buildings between the
+    first-base stand and Van Ness Street (8.8 m and 17 m in the lidar) are not in the map, so the stand's 25 m back
+    wall stands bare a few metres from the street; and the streets round the park lie 1 to 3 m above the field, so on
+    flat ground the outside walls stand that much too tall.
+- **Road and rail bridges over water (sixth round, 8 December 2026).**
+  - Every road or railway bridge over water stands on its own deck (`spans.py`): 23 in the published area, where
+    each was a strip of asphalt lying on the water. The ways that cross together (carriageways, tracks, sidewalks)
+    are one bridge. From the water's edge to the water's edge it rises, runs level and comes down again, with piers in
+    the water and the water running on underneath, kerbs and the road's paint on the deck, and a railing or a wall
+    along each edge. A walker crosses on it, and the lamps mapped on it stand on it.
+  - The Harvard, Longfellow and Boston University bridges and the railway bridge under the last are measured in the
+    USGS lidar and checked on the MassGIS photograph of 2023 (`fixes/bridges/`). The Harvard Bridge's roadway is
+    7.1 m NAVD88 over water at 0.25 m and 22.7 m wide, behind a railing 1.0 m high. The Longfellow crests at 12.6 m
+    between stone parapets 1.4 m high; its seven piers have their measured sizes, steel arches spring between them,
+    and its four towers are stone under low domes, 29 m above the water (they were one brick tower and three with
+    ribbon windows, at the map's 31.3 m). The BU Bridge has the two steel ribs that stand 7.6 m above its roadway,
+    with hangers and bracing, and the railway comes out from under it. What kind of bridge each is (girders, steel
+    arches, a steel truss) is from Wikidata.
+  - A chimney, a stack, a tank, a silo or a tower the map has as a building has plain walls (about 40 structures,
+    the Longfellow's towers among them): each had rows of windows up its shaft.
+  - Where two bridges cross, their measured levels say which is on top. Where nothing was measured the two meet
+    on the ground as before, so no deck stands as a wall across a street (Charlesgate, where the overpass and
+    Beacon Street cross over the Muddy River, is unchanged).
+  - Still open: the ground is flat, so every deck comes down to the banks on ramps that are not there in the city.
+    The Harvard Bridge climbs 6.3 m in 134 m where the real roadway is almost level with Back Bay; the Longfellow
+    reaches 9.9 m of its 11.7; the BU Bridge, 100 m long, reaches 2.4 m of 11.5, and the railway under it is a low
+    trestle 1 m above the water (4.4 m measured) that stops at the road bridge's flank. With terrain the decks keep
+    their measured levels (`bridge:deck:profile` is in the fixes for that day) and the ramps go. The Harvard
+    Bridge's piers stand at a generic spacing (the lidar and the photographs see a bridge from above); an arch's
+    rise and its solid spandrels are generic; the Longfellow's piers have pointed ends where the real ones are
+    round with a bay, and its towers are plain shafts with no finial; the railway bridge has no lattice girders;
+    the other 19 bridges stand at a guessed height (2% of their length, at most 2 m); and bridges over roads and
+    railways, with the roads and paths that pass under a bridge on its bank, are still on the ground.
 
 ### Still to do
 
@@ -257,10 +314,6 @@ recognises them at eye level.
   nobody has checked; the windows behind the columns are two plain rows; the
   pediment over the columns is the City model's block, not a triangle; the front lawn's terraces are flat, and from Derne Street the rear is
   10 m short, until there is terrain.
-- A row of houses the City modelled as one is still drawn in one house's colours
-  and answers to one id; only buildings mapped in parts share their model.
-- Shop fronts are still placed by chance on brick walls; the map's `shop` nodes
-  say where they really are.
 - Kerbs along the Common's brick paths, and tall fences round its ball fields.
   (The ground checks' other claims about its ground, wide grey plazas at the
   garage pavilions and a dirt infield on the baseball field, did not hold up
@@ -325,9 +378,10 @@ After that, parks improve through notes: walk, press N, fix.
   "Done so far"). Brookline has none: its buildings are blocks, and `roof:shape` is read only where a mapper set it. Detail the
   models leave out: a hip or gable on the 1,108 models that are a single flat roof is not needed, but the walls of the 58 models
   wound inside out are lost, and so are chimneys and dormers on the buildings the models do not match.
-- **Bridges and tunnels.** Footbridges over water are raised already. Raise
-  bridges over roads and rail, road bridges and elevated roads to their real
-  level and let walkers pass under them. Open up building passages.
+- **Bridges and tunnels.** Footbridges, road bridges and railway bridges over
+  water are raised already (on ramps, until there is terrain). Raise bridges
+  over roads and rail and elevated roads to their real level and let walkers
+  pass under them. Open up building passages.
 - **Sidewalks.** Use mapped sidewalks and the city's sidewalk inventory instead
   of treating everything beside a road as pavement.
 - **Street furniture.** Lamp posts, benches and bins are drawn from

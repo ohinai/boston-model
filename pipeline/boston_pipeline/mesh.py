@@ -247,6 +247,7 @@ def add_walls(
     shops: bool = True,
     storey: float | None = None,
     fronts=None,
+    blank: bool = False,
 ) -> None:
     """Outward-facing vertical walls around every ring of `polygon`.
 
@@ -262,6 +263,8 @@ def add_walls(
     A wall of more than MAX_STOREYS storeys carries no storey count (the shader then draws no cornice).
     `fronts` (a building's `Building.fronts`, possibly empty) makes each wall say whether it has a shop front (`shop_walls`, `facade_u`);
     without it (None) a wall says nothing, and a building with `shops=False` is marked as one that starts above the ground.
+    `blank` writes UV (0, 0) throughout: a wall with no windows at all (a chimney, a tank: features.windowless), as the
+    shader draws the wall under a gable.
     """
     polygon = orient(polygon, 1.0)
     floors = max(1, round((z1 - z0) / (storey or FLOOR_HEIGHT)))  # `storey`: one storey's height where the map counts them (features.storey_height)
@@ -305,6 +308,8 @@ def add_walls(
             ],
             axis=1,
         )
+        if blank:
+            uvs = np.zeros_like(uvs)
         base = np.arange(count)[:, None] * 4
         indices = base + np.array([0, 1, 2, 0, 2, 3])
         builder.add(

@@ -254,3 +254,159 @@ def test_classify_finds_a_stadium_in_source_elements():
     assert all(stadium.part_plan(b) is not None for b in scene.buildings)
     centre = Point(np.mean([b.polygon.centroid.x for b in scene.buildings]), np.mean([b.polygon.centroid.y for b in scene.buildings]))
     assert not any(b.polygon.contains(centre) for b in scene.buildings)  # the field is open
+
+
+# --- The upper levels, the walls that face the field, the Green Monster, the bleachers ---------------------------------------
+def _top_of(builder):
+    return builder.finish().positions[:, 1].max()
+
+
+def test_a_light_towers_bank_is_as_wide_as_its_width_tag_says_and_seven_metres_without_one():
+    def extent(tags):
+        builder = MeshBuilder("furniture", colours=True, features=True)
+        furniture.add_object(builder, "light_tower", 50.0, 50.0, direction=0.0, height=30.0, tags=tags)
+        positions = builder.finish().positions  # glTF: x east, z south; the bank faces north, so it is wide in x
+        return positions[:, 0].max() - positions[:, 0].min()
+
+    plain, wide = extent({}), extent({"width": "19"})
+    assert 6.5 < plain < 9.0  # the default bank, 7 m, on a lattice a little wider than it is tall
+    assert wide == pytest.approx(19.0, abs=0.6)
+    assert extent({"width": "1000"}) <= stadium.LIGHT_BANK_WIDTH[1] + 0.6  # a silly width is held to a limit
+
+
+def test_a_light_towers_bank_is_as_tall_as_its_bank_height_tag_says():
+    def bank(tags, height=30.0):
+        builder = MeshBuilder("furniture", colours=True, features=True)
+        furniture.add_object(builder, "light_tower", 50.0, 50.0, direction=0.0, height=height, tags={"width": "14", **tags})
+        mesh = builder.finish()
+        wide = np.abs(mesh.positions[:, 0] - 50.0) > 3.0  # beside the lattice there is only the bank
+        return mesh.positions[wide, 1].min(), mesh.positions[:, 1].max(), len(mesh.indices) // 3
+
+    low, top, plain = bank({})
+    assert top == pytest.approx(30.0) and top - low == pytest.approx(stadium.LIGHT_BANK[2], abs=0.01)  # 3.6 m without the tag
+    low, top, more = bank({"bank:height": "5.6"})
+    assert top == pytest.approx(30.0) and top - low == pytest.approx(5.6, abs=0.01)  # the top stays where `height` puts it
+    assert more > plain  # and a taller bank has more rows of lamps
+    low, top, _ = bank({"bank:height": "50"}, height=12.0)
+    assert top - low <= 0.6 * 12.0 + 0.01  # a silly height does not swallow the tower
+
+
+def _level_deck(tags):
+    return _deck(polygon=box(0, 0, 100, 10), height=25.0, tags={
+        "stand:roof_front": "16.0", "stand:canopy": "5", "stand:upper_front": "11.0", "stand:lower_top": "2.5", **tags})
+
+
+def test_a_deck_with_levels_has_a_canopy_in_front_of_its_outline_and_a_glazed_block_over_it():
+    deck = _level_deck({})
+    scene, _ = _stadium([deck])
+    stadium.augment(scene)
+    plan = stadium.part_plan(deck)
+    assert plan.canopy == 5 and plan.footprint.bounds[3] == pytest.approx(15.0, abs=0.1)  # the outline's field side (y = 10) plus the canopy
+    assert plan.footprint.distance(FIELD) > 0
+    for stand in terraces(scene):  # the stands in front stop where the canopy starts
+        assert stand.polygon.intersection(plan.footprint).area == pytest.approx(0, abs=0.5)
+    walls, roofs = _draw(scene, deck)
+    mesh = roofs.finish()
+    heights = np.unique(np.round(mesh.positions[:, 1], 2))
+    for level in (11.0, 16.0, 25.0, 16.0 + 5 * stadium.CANOPY_SLOPE):  # the rail, the roof's front edge, the roof, the canopy's back
+        assert level in heights
+    assert mesh.positions[:, 1].max() == pytest.approx(25.0, abs=0.01)
+    glass = tuple(stadium.colour_bytes(stadium.GLASS))
+    assert any(tuple(c) == glass for c in mesh.colours), "the block above the canopy is glass"
+    columns = tuple(stadium.colour_bytes(stadium.COLUMN_COLOUR))
+    assert sum(tuple(c) == columns for c in mesh.colours) >= 4 * 8, "the roof stands on columns along the opening"
+    stairs = tuple(stadium.colour_bytes(stadium.AISLE_RISER, stadium.ROWS_SHADE))
+    assert sum(tuple(c) == stairs for c in mesh.colours) >= 4 * 5, "the rows that rise under the upper deck have stairs between their blocks"
+    assert not any(poly.is_empty for poly in [plan.footprint])
+
+
+def test_a_decks_lower_top_sets_where_the_rows_in_front_of_it_end():
+    scene, _ = _stadium([_level_deck({})])
+    stadium.augment(scene)
+    heights = [s.height for s in terraces(scene) if stadium.part_plan(s).front.distance(FIELD) < 12]
+    assert heights and max(heights) <= 2.5 + 1e-6
+    plain, _ = _stadium([_deck(height=25.0)])
+    stadium.augment(plain)
+    assert max(s.height for s in terraces(plain)) > 5.0  # without it the generic concourse is higher
+
+
+def test_a_bleachers_rake_tag_sets_its_slope_and_its_height_its_top():
+    def stand(tags):
+        part = _building("w20", box(0, 62, 100, 90), 30.0, {"building:part": "yes", "leisure": "bleachers", **tags}, "w9")
+        scene, _ = _stadium([part])
+        stadium.augment(scene)
+        built = next(b for b in scene.buildings if b.id == "w20")
+        return built, stadium.part_plan(built)
+
+    steep, steep_plan = stand({"height": "30"})
+    gentle, gentle_plan = stand({"height": "30", "stand:rake": "0.2"})
+    assert gentle_plan.rise / gentle_plan.row_depth == pytest.approx(0.2, abs=0.02)
+    assert steep_plan.rise / steep_plan.row_depth == pytest.approx(stadium.ROW_RISE / stadium.ROW_DEPTH, abs=0.02)
+    assert gentle.height < steep.height  # the same depth rises less at the gentler rake
+
+
+def test_a_bleachers_rows_run_along_all_the_pitch_edge_it_touches():
+    # A pitch edge 40 m long, with a bleachers part along all of it: the front is the whole edge, not its nearest few metres.
+    part = _building("w20", box(30, 62, 70, 90), 12.0, {"building:part": "yes", "leisure": "bleachers", "height": "12"}, "w9")
+    scene, _ = _stadium([part])
+    stadium.augment(scene)
+    stand = next(b for b in scene.buildings if b.id == "w20")
+    assert stadium.part_plan(stand).front.length == pytest.approx(40.0, abs=1.0)
+
+
+def test_a_wall_of_a_terrace_that_bounds_the_pitch_is_a_field_wall_not_an_arched_facade():
+    # One stand whose back edge lies along the pitch (the rows stop short of it): no ballpark facade may face the field there.
+    edge = box(30, 62, 70, 64)  # a strip along the pitch's north edge, 2 m deep
+    plan = stadium.Plan("terrace", FIELD, front=None)
+    building = Building("s1", edge, 4.0, 0.0, "default", "#86442f", "#5a5a5c", {"stand": "terrace"}, True, "w9")
+    stadium.PLANS[id(building)] = stadium.Plan("terrace", FIELD, rows=1, row_depth=1.0, rise=1.0, front=box(30, 61.9, 70, 62.1).boundary.intersection(box(30, 62, 70, 64).boundary))
+    walls, roofs = _draw(Scene(), building)
+    mesh = walls.finish() if not walls.empty else None
+    if mesh is not None:
+        pos, nor = mesh.positions, mesh.normals
+        south = nor[:, 2] > 0.5  # glTF z is south: a wall facing the field (south, y falling) has a +z normal
+        assert not (south & (pos[:, 2] < -61.5)).any(), "no arched facade faces the field"
+    assert plan is not None
+
+
+def test_edges_on_the_pitch_are_inside_walls_whichever_way_they_face():
+    a = np.array([[30.0, 62.0]])
+    b = np.array([[70.0, 62.0]])  # along the pitch's north edge, the polygon to its left (north): the wall faces south, at the field
+    assert stadium._inside_walls(a, b, FIELD).all()
+    far_a, far_b = np.array([[0.0, 200.0]]), np.array([[40.0, 200.0]])
+    assert not stadium._inside_walls(far_a, far_b, FIELD).any()
+
+
+def _monster(tags=None):
+    return _building("w21", box(28, 62, 72, 67), 11.33, {"building:part": "bleachers", "leisure": "bleachers", "height": "11.33", "stand:scoreboard": "yes",
+                                                         "stand:seat_top": "13.4", "stand:back": "2.2", **(tags or {})}, "w9")
+
+
+def test_the_green_monster_has_a_seat_deck_to_its_measured_height_a_street_face_and_a_rail():
+    wall = _monster()
+    scene, _ = _stadium([wall])
+    stadium.augment(scene)
+    plan = stadium.part_plan(wall)
+    assert plan.footprint.bounds[3] == pytest.approx(69.2, abs=0.05)  # 2.2 m behind the mapped outline
+    _, roofs = _draw(scene, wall)
+    mesh = roofs.finish()
+    heights = mesh.positions[:, 1]
+    assert (np.abs(heights - 13.4) < 0.01).any(), "the seats' top row is at the lidar's height"
+    assert heights.min() < 11.33 and heights.max() > 13.4 + 0.45 + stadium.RAIL_HEIGHT - 0.2  # rows start under the wall's top; a rail stands on the back
+    brick = tuple(stadium.colour_bytes("#8a4b3c"))
+    assert any(tuple(c) == brick for c in mesh.colours), "the street face has a masonry base in the park's brick"
+    ribs = tuple(stadium.colour_bytes(wall.wall_colour, 0.8))
+    assert sum(tuple(c) == ribs for c in mesh.colours) >= 4 * 6, "and ribs up the green structure above"
+
+
+def test_the_scoreboard_is_a_long_low_board_at_the_foot_of_the_wall():
+    wall = _monster()
+    scene, _ = _stadium([wall])
+    stadium.augment(scene)
+    _, roofs = _draw(scene, wall)
+    mesh = roofs.finish()
+    board = np.all(mesh.colours == stadium.colour_bytes(stadium.SCOREBOARD), axis=1)
+    assert board.any()
+    pos = mesh.positions[board]
+    assert pos[:, 1].min() == pytest.approx(stadium.BOARD_FOOT, abs=0.01) and pos[:, 1].max() <= stadium.BOARD_FOOT + stadium.BOARD_HEIGHT + 0.01
+    assert pos[:, 0].max() - pos[:, 0].min() == pytest.approx(stadium.BOARD_LENGTH, abs=0.5)

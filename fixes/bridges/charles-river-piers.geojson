@@ -1,0 +1,285 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "41.5",
+        "length": "5.8",
+        "why": "Longfellow Bridge pier at s=-187.7 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 4.9 m beyond the north-east edge and 3.9 m beyond the south-west edge, and 5.8 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is a rounded cutwater with a half-round refuge on top. Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0777537,
+          42.3616972
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "43.2",
+        "length": "6.7",
+        "why": "Longfellow Bridge pier at s=-141.8 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 5.8 m beyond the north-east edge and 4.7 m beyond the south-west edge, and 6.7 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is a rounded cutwater with a half-round refuge on top. Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0771993,
+          42.3616559
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "44.1",
+        "length": "7.6",
+        "why": "Longfellow Bridge pier at s=-90.8 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 6.1 m beyond the north-east edge and 5.3 m beyond the south-west edge, and 7.6 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is a rounded cutwater with a half-round refuge on top. Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0765836,
+          42.3616081
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "57.1",
+        "length": "15.8",
+        "why": "Longfellow Bridge pier at s=-30.0 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 12.5 m beyond the north-east edge and 11.9 m beyond the south-west edge, and 15.8 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is with a tower on it (a pointed bastion, the tower stands on it). Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0758494,
+          42.3615519
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "56.8",
+        "length": "15.7",
+        "why": "Longfellow Bridge pier at s=43.0 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 12.5 m beyond the north-east edge and 11.6 m beyond the south-west edge, and 15.7 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is with a tower on it (a pointed bastion, the tower stands on it). Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0749676,
+          42.3614868
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "44.3",
+        "length": "7.4",
+        "why": "Longfellow Bridge pier at s=103.2 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 6.1 m beyond the north-east edge and 5.5 m beyond the south-west edge, and 7.4 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is a rounded cutwater with a half-round refuge on top. Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0742408,
+          42.3614306
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "width": "43.2",
+        "length": "6.7",
+        "why": "Longfellow Bridge pier at s=154.5 m along the axis. Position and size from the returns of the USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88 that stand out beyond the deck edge (class 1/3/4/5, 1.5 m or more above the water): they reach 5.5 m beyond the north-east edge and 5.0 m beyond the south-west edge, and 6.7 m along the bridge where they leave the edge; width is those two noses plus the 32.7 m deck, so it assumes the pier fills the deck's width (the part under the deck is not visible); this one is a rounded cutwater with a half-round refuge on top. Checked on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0736213,
+          42.3613835
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Boston University Bridge pier at s=-28.5 m along the axis (position only). Placed where the bearing blocks at the deck edge show on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS) (blocks at both edges at y of about -685 and -741 m, where the steel arch ribs meet the deck, 56 m apart); the lidar (USGS 3D Elevation Program, spring 2021) shows nothing of the pier beyond the deck edge, so width and length are not given. Accuracy about 2 m along the bridge."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1107053,
+          42.3521778
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Boston University Bridge pier at s=27.5 m along the axis (position only). Placed where the bearing blocks at the deck edge show on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS) (blocks at both edges at y of about -685 and -741 m, where the steel arch ribs meet the deck, 56 m apart); the lidar (USGS 3D Elevation Program, spring 2021) shows nothing of the pier beyond the deck edge, so width and length are not given. Accuracy about 2 m along the bridge."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1106299,
+          42.3526788
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (NW line), s=-35.5 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1104204,
+          42.352595
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (NW line), s=-16.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1102434,
+          42.3527116
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (NW line), s=10.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1100076,
+          42.3528671
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (NW line), s=32.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.109808,
+          42.3529987
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (SE line), s=-48.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1104894,
+          42.3524832
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (SE line), s=-23.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1102626,
+          42.3526327
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (SE line), s=-5.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1100993,
+          42.3527404
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (SE line), s=20.5 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.109868,
+          42.3528929
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (west of the road bridge, photograph only), s=-81.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.1108106,
+          42.352304
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "bridge:support": "pier",
+        "why": "Pier of the railway bridge under the Boston University Bridge (west of the road bridge, photograph only), s=-101.0 m along the railway axis (see that bridge's bridge:origin / bridge:heading), position only. Found from the lidar returns that stand out beside the girder line (USGS 3D Elevation Program lidar, MA_CentralEastern_2021_B21 (spring 2021, public domain), levels in metres NAVD88) and from the stone blocks visible on the MassGIS 15 cm leaf-off aerial photograph of 2023 (credit MassGIS); the two girder lines stand on separate, staggered piers about 20 to 25 m apart. Size not measurable. Accuracy about 2 m."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.110992,
+          42.3521844
+        ]
+      }
+    }
+  ]
+}

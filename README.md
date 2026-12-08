@@ -41,7 +41,9 @@ What works today:
   have their lines, nets, hoops, goals and diamonds; playgrounds have equipment,
   and allotments their plots. Fenway Park has raked stands, the Green Monster,
   foul poles and light towers.
-- Footbridges over water drawn as raised decks with railings.
+- Footbridges over water drawn as raised decks with railings. Road and railway
+  bridges over water stand on decks with piers and parapets that you can walk
+  across; the Harvard, Longfellow and BU bridges are measured from lidar.
 - Fences, walls, retaining walls, hedges, post-and-chain fences, guard rails,
   kerbs and bollards, opened where paths cross them. The Public Garden lagoon
   has its stone edge, and willows are drawn weeping.

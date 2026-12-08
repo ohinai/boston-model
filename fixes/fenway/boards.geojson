@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ballpark:board": "video",
+        "name": "Bleachers board",
+        "direction": "180",
+        "width": "29.2",
+        "height": "22.4",
+        "min_height": "15.15",
+        "board:base": "12",
+        "why": "The large board standing on the back of the right-field bleachers, along the Lansdowne Street side. From the USGS 3D Elevation Program lidar of spring 2021 (MA_CentralEastern_2021_B21; public domain; credit the USGS), heights above the field (z minus 2.24 m): a thin vertical plane about 1 m deep (y -1299.1, 0.4 m spread) from x -2780.0 to -2750.8 (29.2 m, 244 returns at its top edge, median 22.4 m, highest 23.5 m), with steel members across its full width at 20.4 m (508 returns) and 15.15 m (471 returns), the lower two with walkways on the north side (the returns reach 2 m north of the plane there). min_height is the 15.15 m member. The aerial photographs (MassGIS 2023 and 2021, credit MassGIS) show a long white steel frame across the top of the bleachers at this place. The face looks south, toward the field and the seats (the walkways are on the north side), but the lidar sees only the top and the frames, so whether the face is solid or open, and what is shown on it, are not measured: it is drawn as a plain dark board. board:base 12 m is the 12 to 13 m top of the stand's rear wall in the same lidar."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0966481,
+          42.3470967
+        ]
+      }
+    }
+  ]
+}

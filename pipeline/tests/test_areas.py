@@ -102,3 +102,13 @@ def test_the_boston_area_contains_the_pilot_and_keeps_its_places():
     assert {p["name"] for p in pilot["places"]} <= {p["name"] for p in boston["places"]}
     # the pilot's tiles keep their ids: the origin does not move
     assert boston["places"][0]["name"] == pilot["places"][0]["name"]
+
+
+def test_a_build_can_be_limited_to_the_tiles_round_a_place():
+    from boston_pipeline import cli
+
+    tiles = world.tiles_covering(tuple(AREAS["boston"]["bbox"]))
+    near = cli._tiles_around(tiles, 42.3467, -71.0972, 600.0)  # Fenway Park
+    assert 4 <= len(near) <= 16 and set(near) <= set(tiles)
+    assert world.tile_of(*world.to_local(-71.0972, 42.3467)) in near
+    assert cli._tiles_around(tiles, 43.0, -71.0972, 600.0) == []  # a place outside the area

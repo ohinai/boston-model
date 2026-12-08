@@ -178,10 +178,28 @@ def cmd_fetch(args) -> None:
         city3d.fetch(tuple(_area(args.area)["bbox"]), _city3d_dir(), args.area, force=args.force)  # the area's own box, not the tiles' rounded one
 
 
+def _tiles_around(tiles: list[tuple[int, int]], lat: float, lon: float, size: float) -> list[tuple[int, int]]:
+    """The tiles a square of `size` metres centred on a position touches: a part of an area, for looking at one place without building all of it."""
+    x, y = world.to_local(lon, lat)
+    half = size / 2.0
+    near = []
+    for tx, ty in tiles:
+        x0, y0, x1, y1 = world.tile_bounds(tx, ty)
+        if x0 < x + half and x1 > x - half and y0 < y + half and y1 > y - half:
+            near.append((tx, ty))
+    return near
+
+
 def cmd_build(args) -> None:
     area = _area(args.area)
     scene, payload, applied = _scene(args.area)
     tiles = world.tiles_covering(tuple(area["bbox"]))
+    if args.around:
+        whole = len(tiles)
+        tiles = _tiles_around(tiles, *_parse_position([args.around]), args.size)
+        if not tiles:
+            raise SystemExit(f"--around {args.around} is outside the {args.area} area")
+        print(f"part of the area only: the {len(tiles)} of its {whole} tiles within {args.size:g} m of {args.around} (a full build leaves --around out)")
     out_dir = Path(args.out).resolve()
     if (out_dir / "tiles").exists():
         shutil.rmtree(out_dir / "tiles")
@@ -192,7 +210,7 @@ def cmd_build(args) -> None:
     print(
         f"done: {stats['tiles']} tiles, {stats['triangles']:,} triangles, {stats['megabytes']} MB\n"
         f"  {stats['buildings']:,} buildings, {stats['trees']:,} trees, {stats['objects']:,} benches, lamps and monuments,"
-        f" {stats['bridges']} raised footbridges, {stats.get('barriers', 0):,} fences and walls,"
+        f" {stats['bridges']} raised footbridges, {stats.get('spans', 0)} raised road and rail bridges, {stats.get('barriers', 0):,} fences and walls,"
         f" {stats['streets']:,} street and path segments\n"
         "  building heights: "
         + ", ".join(
@@ -436,6 +454,8 @@ def main(argv: list[str] | None = None) -> None:
     build_cmd = commands.add_parser("build", help="build 3D tiles for an area")
     build_cmd.add_argument("area")
     build_cmd.add_argument("--out", default=DEFAULT_OUT, help="output directory (default: web/public/tiles)")
+    build_cmd.add_argument("--around", help="build only the tiles round LAT,LON (for looking at one place quickly; the published site needs a full build)")
+    build_cmd.add_argument("--size", type=float, default=800.0, help="side of the --around square, in metres")
     build_cmd.set_defaults(run=cmd_build)
 
     inspect = commands.add_parser(

@@ -225,7 +225,11 @@ def test_flat_surfaces_cover_the_tile_without_overlapping(tmp_path):
 
     flat = []
     for mesh, _ in layers:
-        on_ground = np.isclose(mesh.positions[mesh.indices.reshape(-1, 3)][:, :, 1], 0.0).all(axis=1)
+        # The land is flat at 0; the water lies where the full tiles' water does, so a river has no step where the two meet.
+        level = tiles.WATER_Z if mesh.name == "lod_water" else 0.0
+        on_ground = np.isclose(mesh.positions[mesh.indices.reshape(-1, 3)][:, :, 1], level).all(axis=1)
+        if mesh.name == "lod_water":
+            assert on_ground.all() and tiles.WATER_Z < 0
         triangles = mesh.indices.reshape(-1, 3)[on_ground]
         flat += [Polygon(mesh.positions[t][:, [0, 2]]) for t in triangles]
     areas = [p.area for p in flat]

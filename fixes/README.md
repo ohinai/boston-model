@@ -102,6 +102,13 @@ why = "Narrow masonry edge round the lagoon, seen in the 2023 MassGIS aerial pho
 set = { edge = "kerb", "edge:width" = "0.45" }
 ```
 
+A road or railway bridge over water is raised onto a deck. To give one its measured height, set two of the
+project's tags on any of its ways, or on a polygon tagged `man_made=bridge` drawn round the whole deck:
+`bridge:deck`, the roadway's level at mid-span, and `bridge:water`, the water's level under it, both in metres
+NAVD88 from the same survey. A pier is a point tagged `bridge:support=pier` (`width` across the bridge from tip
+to tip, `length` along it). The other tags (structure, parapet, ribs above the roadway) are listed under "Road
+and rail bridges over water" in [AGENTS.md](../AGENTS.md); `fixes/bridges/` has four worked examples.
+
 ## Check a fix
 
 ```sh

@@ -37,8 +37,18 @@ interface LodFile {
   nodes: Map<string, Object3D>;
 }
 
-/** Layers drawn with a shiny material, as the full tiles' water is. */
+/** Layers drawn with the water shader, as the full tiles' water is. */
 const WET = new Set(['lod_water']);
+
+/**
+ * The layer a cell's mesh belongs to. Not simply the mesh's name: a file holds one `lod_land` and one `lod_water` per
+ * cell, and the loader makes object names unique within a file (`lod_water`, `lod_water_1`, `lod_water_2`...), so by
+ * name only one cell in each file would be water. The material keeps the name the pipeline gave it.
+ */
+function layerOf(mesh: { name: string; material: unknown }): string {
+  const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as { name?: string } | undefined;
+  return material?.name || mesh.name.replace(/_\d+$/, '');
+}
 
 /** The simplified model of the whole city, in blocks that load as the walker gets near and unload as they leave. */
 export class Lod {
@@ -158,7 +168,7 @@ export class Lod {
       group.position.copy(file.origin);
       group.traverse((node) => {
         if (node instanceof Mesh) {
-          node.material = this.materialFor(node.name, node.material as MeshStandardMaterial);
+          node.material = this.materialFor(layerOf(node), node.material as MeshStandardMaterial);
           node.castShadow = false;
           node.receiveShadow = false;
         }

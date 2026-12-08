@@ -690,7 +690,7 @@ def plan(scene: Scene) -> SportsPlan:
     greens = scene.areas["green"]
     pitches = [(i, a) for i, a in enumerate(greens) if _drawable(a.tags) and a.polygon.area >= 60.0 and pitch_sports(a.tags)]
     if not pitches:
-        _last = (scene, out.finish())
+        _last = (scene, _with_extra_paint(scene, out).finish())
         return out
     tree = STRtree([a.polygon for a in greens])
     blockers = _Blockers(scene)
@@ -754,8 +754,22 @@ def plan(scene: Scene) -> SportsPlan:
             )
         out.counts[layout.sport] += 1
         out.drawn[ident] = layout.sport
-    out.finish()
+    _with_extra_paint(scene, out).finish()
     _last = (scene, out)
+    return out
+
+
+def _with_extra_paint(scene: Scene, out: SportsPlan) -> SportsPlan:
+    """The plan with the flat paint the other modules of extras.py make (`extras.paint`: a bullpen's pads, an on-deck circle),
+    after the pitches' own, so it is drawn and cut to the tiles with them."""
+    from . import extras  # extras loads this module, so not at import time
+
+    for geom, colour, lift in extras.paint(scene):
+        for piece in polygons_of(geom):
+            if piece.area >= 0.002:
+                out.polygons.append(piece)
+                out.colours.append(colour)
+                out.lifts.append(lift)
     return out
 
 
