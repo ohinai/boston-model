@@ -181,7 +181,8 @@ this page in the same pull request.
   ([USGS terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)). Each tile's metadata
   record gives its access constraint as "None. Any downloading and use of these data signifies a user's agreement to
   comprehension and compliance of the USGS Standard Disclaimer" and asks that "Acknowledgement of the originating agencies
-  would be appreciated in products derived from these data". Credit: USGS 3D Elevation Program.
+  would be appreciated in products derived from these data". Credit: USGS 3D Elevation Program, written into the tiles'
+  attribution where an area uses the lidar (`tiles.LIDAR_ATTRIBUTION`) and shown in the viewer's credit line.
 - **Access:** tiles are listed by the [TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/products) (dataset "Lidar Point
   Cloud (LPC)") and served from rockyweb.usgs.gov. Four tiles cover the pilot (572 MB) and 24 the `boston` area (3.2 GB),
   kept in `data/lidar/`. The server refuses a second connection and gives about 100 KB/s, so the command downloads one tile

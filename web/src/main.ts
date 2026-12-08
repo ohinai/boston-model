@@ -386,10 +386,12 @@ async function boot(): Promise<void> {
   credit.target = '_blank';
   credit.rel = 'noopener';
   credit.textContent = 'OpenStreetMap contributors';
-  // The tileset's own credit names every source the area uses beyond OpenStreetMap (today: the Town of Brookline, the City of Boston).
+  // The tileset's own credit names every source the area uses beyond OpenStreetMap (today: the Town of Brookline, the City of Boston,
+  // the USGS lidar survey).
   const others = [
     ...(city.attribution.includes('Town of Brookline') ? ['Town of Brookline'] : []),
     ...(city.attribution.includes('City of Boston') ? ['City of Boston'] : []),
+    ...(city.attribution.includes('USGS 3D Elevation Program') ? ['USGS 3D Elevation Program'] : []),
   ].map((name) => `, ${name}`).join('');
   element('attribution').append('Map data © ', credit, others, date ? `, ${date}` : '');
 

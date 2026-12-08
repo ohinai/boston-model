@@ -437,3 +437,13 @@ def test_a_row_is_matched_to_a_scenes_building_by_where_it_stands():
     assert lidar.matched([b], {"w1": (c.x + 1.0, c.y, 9.0)}) == {"w1": 9.0}
     assert lidar.matched([b], {"w1": (c.x + 5.0, c.y, 9.0)}) == {}  # another building now carries the id
     assert lidar.matched([b], {"w1": (None, None, 9.0), "w7": (0.0, 0.0, 4.0)}) == {"w1": 9.0}
+
+
+def test_the_tiles_credit_the_usgs_where_an_area_uses_the_lidar():
+    from boston_pipeline import tiles
+
+    assert tiles.LIDAR_ATTRIBUTION.startswith(lidar.CREDIT)  # the words the viewer's credit line looks for (web/src/main.ts)
+    assert tiles.attribution({"extra_sources": ["city_heights", lidar.KEY]}).endswith(f"; {tiles.LIDAR_ATTRIBUTION}")
+    assert lidar.CREDIT not in tiles.attribution({"extra_sources": ["city_heights", "city3d"]})
+    for name in ("pilot", "boston"):
+        assert lidar.CREDIT in tiles.attribution(cli._areas()[name])

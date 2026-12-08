@@ -60,7 +60,7 @@ from .features import HEIGHT_FROM_LIDAR, building_height, parse_length
 SURVEY = "MA_CentralEastern_2021_B21"
 API = "https://tnmaccess.nationalmap.gov/api/v1/products"
 USER_AGENT = "city-model-pipeline/0.1"
-CREDIT = "USGS 3D Elevation Program"
+CREDIT = "USGS 3D Elevation Program"  # tiles.LIDAR_ATTRIBUTION says what for; the viewer's credit line looks for these words
 LAS_CRS = "EPSG:26919"  # the files say NAD83(2011) / UTM 19N; the world frame treats longitude and latitude as NAD83 as well
 KEY = "lidar"  # the word in `extra_sources`
 # Registration: metres added to every point's world x (east) and y (north). The survey's returns lie about 0.31 m east and 0.83 m south

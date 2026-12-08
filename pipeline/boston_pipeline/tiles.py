@@ -46,14 +46,17 @@ BROOKLINE_ATTRIBUTION = "Town of Brookline tree inventory and building footprint
 CITY_ATTRIBUTION = "City of Boston Planning Department building heights"
 CITY3D_ATTRIBUTION = "City of Boston Planning Department 3D building models (CyberCity 3D and the Planning Department)"
 ASSESSOR_ATTRIBUTION = "City of Boston Assessing Department wall materials"
+# Public data, but the survey's metadata asks for the originating agency to be acknowledged (lidar.CREDIT is the name it asks for).
+LIDAR_ATTRIBUTION = "USGS 3D Elevation Program lidar (tree heights, crown widths, roof heights)"
 
 
 def attribution(area: dict | None = None) -> str:
-    """The credit written into the tiles of an area: OpenStreetMap's, and the Town of Brookline's and the City of Boston's where the area uses their data."""
+    """The credit written into the tiles of an area: OpenStreetMap's, and the Town of Brookline's, the City of Boston's and the USGS's where the area uses their data."""
     sources = (area or {}).get("extra_sources", [])
     return "; ".join(
         [ATTRIBUTION, *([BROOKLINE_ATTRIBUTION] if "brookline" in sources else []), *([CITY_ATTRIBUTION] if "city_heights" in sources else []),
-         *([CITY3D_ATTRIBUTION] if "city3d" in sources else []), *([ASSESSOR_ATTRIBUTION] if "assessor" in sources else [])]
+         *([CITY3D_ATTRIBUTION] if "city3d" in sources else []), *([ASSESSOR_ATTRIBUTION] if "assessor" in sources else []),
+         *([LIDAR_ATTRIBUTION] if "lidar" in sources else [])]
     )
 
 ROAD_Z = -0.12  # carriageways sit a curb's height below the pavement
