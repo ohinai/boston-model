@@ -18,6 +18,8 @@ export interface CaptureHost {
   resize(width: number, height: number, fov: number): void;
   /** Move the camera's near plane out as it climbs, as the live viewer does (matters for a view from the air). */
   fitNearPlane(): void;
+  /** Draw a frame to the canvas, as the live viewer does (through the floating-point depth buffer where there is one: depth.ts). */
+  draw(): void;
   /** Keep the shadow box on the ground around a position. */
   updateShadows(position: Vector3): void;
   /** Forget where the shadow box was, so the next update re-centres it. */
@@ -151,7 +153,7 @@ export async function runCapture(host: CaptureHost, jobUrl: string): Promise<voi
 }
 
 async function captureView(host: CaptureHost, job: CaptureJob, view: CaptureView, timeout: number): Promise<void> {
-  const { player, city, camera, renderer, scene, sky } = host;
+  const { player, city, camera, renderer, sky } = host;
   const [x, y] = host.geo.toLocal(view.lon, view.lat);
   const altitude = view.altitude ?? 0;
   player.flying = altitude > 2;
@@ -178,8 +180,8 @@ async function captureView(host: CaptureHost, job: CaptureJob, view: CaptureView
   host.updateShadows(player.position);
 
   // Render twice (the first may compile shaders), and read the picture in the same task.
-  renderer.render(scene, camera);
-  renderer.render(scene, camera);
+  host.draw();
+  host.draw();
   const blob = await new Promise<Blob | null>((resolve) =>
     renderer.domElement.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
   );

@@ -13,15 +13,22 @@ import numpy as np
 import pytest
 from shapely.geometry import Point, box
 
-from boston_pipeline.features import Building, Scene
+from boston_pipeline import city3d
+from boston_pipeline.features import ARCADE_BAY, Building, Scene, facade_bay, facade_style
 from boston_pipeline.mesh import (
     CURVE_MIN,
     FACADE_SEEDS,
     MAX_STOREYS,
+    ARCADE_END,
     SEED_STRIDE,
+    SHOP_STYLED,
     STOREY_STRIDE,
+    STYLE_ARCADE,
+    STYLE_MIRROR,
     MeshBuilder,
+    add_wall_edges,
     add_walls,
+    arcade_cells,
     colour_bytes,
     facade_seeds,
 )
@@ -201,3 +208,162 @@ def test_the_tile_writes_the_encoded_uvs_for_buildings(tmp_path):
     assert (storeys == 4).all()  # 14 m: four storeys
     assert u.min() == 0 and u.max() == 3  # the 9 m walls are three bays, the 6 m walls two
     assert v.min() == 0 and v.max() == 4
+
+
+# --- walls of a style of their own: mirror glass and an arcade --------------------------------------------------------------
+
+def _styled(polygon, style, z1=21.0, bay=None):
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    add_walls(builder, polygon, 0.0, z1, np.zeros(2), colour_bytes("#c8c0b0"), facade=True, style=style, bay=bay)
+    mesh = builder.finish()
+    return mesh.uvs.reshape(-1, 4, 2), mesh.colours.reshape(-1, 4, 4)
+
+
+def _style_of(uv):
+    """(state, style) as web/src/facade.ts reads them from a wall written in the negative form."""
+    whole = np.floor((uv[..., 0] + 0.5) / SEED_STRIDE)
+    assert (whole < 0).all()
+    code = -whole - 1
+    return code // FACADE_SEEDS, code % FACADE_SEEDS + STYLE_MIRROR
+
+
+def test_the_map_says_which_walls_are_mirror_glass_and_a_fix_which_are_an_arcade():
+    assert facade_style({"building": "yes", "building:material": "mirror"}) == STYLE_MIRROR
+    assert facade_style({"building": "yes", "building:material": "glass"}) == 0  # glass is the curtain wall the colour rule draws
+    assert facade_style({"building": "yes", "facade:style": "arcade"}) == STYLE_ARCADE
+    assert facade_style({"building": "yes", "facade:style": "arcade", "building:material": "mirror"}) == STYLE_ARCADE  # the project's tag wins
+    assert facade_style({"building": "yes", "facade:style": "something else"}) == 0
+    assert facade_bay({"building": "yes"}) is None and facade_bay({"building:material": "mirror"}) is None
+    assert facade_bay({"facade:style": "arcade"}) == ARCADE_BAY
+    assert facade_bay({"facade:style": "arcade", "facade:bay": "4.6"}) == 4.6
+    assert facade_bay({"facade:style": "arcade", "facade:bay": "40"}) == ARCADE_BAY  # not a bay: the default
+
+
+def test_a_wall_of_mirror_glass_says_so_on_every_wall_and_keeps_its_cells():
+    from shapely.geometry import Polygon
+
+    notch = Polygon([(0, 0), (12, 0), (12, 5), (11, 5), (11, 5.4), (0, 5.4)])  # with a 0.4 m and a 1 m wall
+    plain = _walls(notch, z1=60 * 3.5, facade=False)
+    uv, colours = _styled(notch, STYLE_MIRROR, z1=60 * 3.5)
+    state, style = _style_of(uv)
+    assert (state == SHOP_STYLED).all() and (style == STYLE_MIRROR).all()  # the short walls too: a mirror has no blank wall
+    whole = np.floor((uv[..., 0] + 0.5) / SEED_STRIDE)
+    assert np.allclose(uv[..., 0] - whole * SEED_STRIDE, plain[..., 0])  # the cells along the wall are what they were
+    assert (_decode(uv)[1] == 60).all()  # and the tower's 60 storeys are counted
+    # A tower of more storeys than the UVs can count is mirror glass all the same: the style does not depend on the count.
+    tall, _ = _styled(notch, STYLE_MIRROR, z1=(MAX_STOREYS + 5) * 3.5)
+    assert (_style_of(tall)[1] == STYLE_MIRROR).all() and (tall[:, 0, 1] == 0).all()
+    assert (colours[..., 3] == 255).all()  # nothing in the alpha: only an arcade writes there
+    assert np.abs(uv[..., 0]).max() < 16 * SEED_STRIDE  # the whole part stays small: u keeps its precision in the shader
+
+
+def test_an_arcade_has_wide_bays_and_tells_the_shader_how_wide_in_its_alpha():
+    uv, colours = _styled(box(0, 0, 52, 26), STYLE_ARCADE, z1=21.0, bay=ARCADE_BAY)
+    state, style = _style_of(uv)
+    assert (state == SHOP_STYLED).all() and (style == STYLE_ARCADE).all()
+    whole = np.floor((uv[..., 0] + 0.5) / SEED_STRIDE)
+    along = uv[..., 0] - whole * SEED_STRIDE
+    cells = along.max(axis=1) - along.min(axis=1)
+    # 52 m is nine arches of about 5.2 m between two plain piers of ARCADE_END bays, 26 m four: not 17 and 9 bays of 3 m.
+    assert np.allclose(sorted(cells.tolist()), [4 + 2 * ARCADE_END] * 2 + [9 + 2 * ARCADE_END] * 2) and (along.min(axis=1) == 0).all()
+    # Where another wall counts its storeys, an arcade counts its arches and one more: the shader has to know where the last one is.
+    assert sorted(_decode(uv)[1][:, 0].tolist()) == [5, 5, 10, 10]
+    # The alpha of a wall's colour is the width of one bay over the wall's height, as a byte: 52 m / 10.3 bays / 21 m.
+    assert sorted(colours[:, 0, 3].tolist()) == sorted([round(26 / 5.3 / 21 * 255)] * 2 + [round(52 / 10.3 / 21 * 255)] * 2)
+    assert (colours[..., :3] == colour_bytes("#c8c0b0")[:3]).all()
+    # An ordinary wall, and the far view's copy of any wall (no facade), keep an alpha of 255.
+    assert (_styled(box(0, 0, 52, 26), 0)[1][..., 3] == 255).all()
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    add_walls(builder, box(0, 0, 52, 26), 0.0, 21.0, np.zeros(2), colour_bytes("#c8c0b0"), style=STYLE_ARCADE, bay=ARCADE_BAY)
+    assert (builder.finish().colours[:, 3] == 255).all()
+
+
+def test_the_walls_of_a_stepped_building_carry_a_style_as_well():
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    a, b = np.array([[0.0, 0.0], [26.0, 0.0]]), np.array([[26.0, 0.0], [26.0, 10.4]])
+    add_wall_edges(builder, a, b, np.array([0.0, 0.0]), np.array([13.0, 26.0]), np.zeros(2), colour_bytes("#c8c0b0"), style=STYLE_ARCADE, bay=ARCADE_BAY)
+    mesh = builder.finish()
+    uv, colours = mesh.uvs.reshape(-1, 4, 2), mesh.colours.reshape(-1, 4, 4)
+    assert (_style_of(uv)[1] == STYLE_ARCADE).all()
+    assert colours[0, 0, 3] == round(26 / 5.3 / 13.0 * 255) and colours[1, 0, 3] == round(10.4 / 2.3 / 26.0 * 255)  # each wall by its own height
+    assert _decode(uv)[1][:, 0].tolist() == [5, 2]  # four arches in 26 m, one in 10.4 m
+
+
+def test_an_arcade_stops_short_of_the_corners_and_a_short_wall_has_no_arch():
+    cells, arches = arcade_cells(np.array([70.4, 26.0, 10.4, 9.0, 5.0, 0.8]), 5.2)
+    assert arches.tolist() == [12, 4, 1, 0, 0, 0]  # an arch needs its bay and a pier of ARCADE_END bays on either side
+    assert np.allclose(cells[:3], arches[:3] + 2 * ARCADE_END)  # u: the piers and the arches between them
+    assert np.allclose(cells[3:], np.array([9.0, 5.0, 0.8]) / 5.2)  # a plain wall counts bays of the stated width, so its courses match
+    # Such a wall is still an arcade's: it says so, runs in u (so the shader draws its courses and cornice) and counts no arch.
+    uv, _ = _styled(box(0, 0, 9, 5), STYLE_ARCADE, bay=5.2)
+    assert (_style_of(uv)[1] == STYLE_ARCADE).all() and (_decode(uv)[1] == 1).all() and (uv[:, 1, 0] > uv[:, 0, 0]).all()
+
+
+def test_a_wall_of_a_model_carries_a_style_and_each_face_its_own_bay():
+    def wall(x0, x1, z1):
+        return [[[x0, 0, 0], [x1, 0, 0], [x1, 0, z1]], [[x0, 0, 0], [x1, 0, z1], [x0, 0, z1]]]
+
+    tri, fid = np.array(wall(0, 52, 20.8) + wall(52, 62.4, 10.4), float), np.array([0, 0, 1, 1])
+    shares = []
+    uv = city3d._wall_uvs(tri, fid, True, None, None, STYLE_ARCADE, ARCADE_BAY, shares)
+    state, style = _style_of(uv)
+    assert (state == SHOP_STYLED).all() and (style == STYLE_ARCADE).all()
+    assert np.allclose(shares[0], [52 / 10.3 / 20.8] * 2 + [10.4 / 2.3 / 10.4] * 2)  # nine arches and two piers in 52 m, one arch in 10.4 m
+    assert _decode(uv)[1][:, 0].tolist() == [10, 10, 2, 2]  # the arches and one more, where another wall counts storeys
+    mirror = city3d._wall_uvs(tri, fid, True, None, [(3.0, 0.0, 0.0, -1.0)], STYLE_MIRROR)  # a shop mapped there changes nothing
+    assert (_style_of(mirror)[1] == STYLE_MIRROR).all()
+    # Drawn: the walls' colours carry the share in their alpha, the roofs' do not.
+    shell = city3d.Shell("M", np.array(wall(0, 52, 20.8) + [[[0, 0, 20.8], [52, 0, 20.8], [52, 30, 20.8]]], np.float32), np.array([0, 0, 1]), np.array([True, False]))
+    walls = MeshBuilder("building_walls", uvs=True, colours=True, features=True)
+    roofs = MeshBuilder("building_roofs", colours=True, features=True)
+    city3d.add_shell(walls, roofs, shell, (0.0, 0.0), colour_bytes("#c8c0b0"), colour_bytes("#555555"), style=STYLE_ARCADE, bay=ARCADE_BAY)
+    assert (walls.finish().colours[:, 3] == round(52 / 10.3 / 20.8 * 255)).all() and (roofs.finish().colours[:, 3] == 255).all()
+
+
+def test_the_tile_draws_a_mirror_tower_and_an_arcade_from_their_tags(tmp_path):
+    scene = Scene()
+    scene.buildings.append(Building("w1", box(100, 100, 130, 118), 240.0, 0.0, "height", "#ccffff", "#5a5a5c", {"building": "yes", "building:material": "mirror", "facade:storeys": "60"}))
+    scene.buildings.append(Building("w2", box(10, 10, 62, 36), 21.0, 0.0, "height", "#c8c0b0", "#5a5a5c", {"building": "yes", "facade:style": "arcade"}))
+    build(scene, [(0, 0)], tmp_path, {"name": "Test"}, None)
+    data = (tmp_path / "tiles" / "0_0.glb").read_bytes()
+    json_length, _ = struct.unpack_from("<I4s", data, 12)
+    document = json.loads(data[20 : 20 + json_length])
+    binary = data[28 + json_length :]
+    walls = [m for m in document["meshes"] if m["name"] == "building_walls"][0]["primitives"][0]
+
+    def read(name, kind, width):
+        accessor = document["accessors"][walls["attributes"][name]]
+        view = document["bufferViews"][accessor["bufferView"]]
+        return np.frombuffer(binary, kind, accessor["count"] * width, view["byteOffset"]).reshape(-1, width)
+
+    uv, position, colour = read("TEXCOORD_0", np.float32, 2), read("POSITION", np.float32, 3), read("COLOR_0", np.uint8, 4)
+    tower = position[:, 0] > 90.0
+    assert (_style_of(uv[tower])[1] == STYLE_MIRROR).all() and (_decode(uv[tower])[1] == 60).all()  # 4 m a storey, as the fix states
+    assert (_style_of(uv[~tower])[1] == STYLE_ARCADE).all()
+    assert (colour[tower, 3] == 255).all() and set(colour[~tower, 3].tolist()) == {round(26 / 5.3 / 21 * 255), round(52 / 10.3 / 21 * 255)}
+
+
+def test_of_an_arcades_walls_only_those_on_the_ground_are_an_arcade():
+    # Extruded: the upper part of such a building, on a podium, is an ordinary raised wall with an alpha of 255.
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    add_walls(builder, box(0, 0, 52, 26), 12.0, 27.0, np.zeros(2), colour_bytes("#c8c0b0"), facade=True, style=STYLE_ARCADE, bay=ARCADE_BAY)
+    mesh = builder.finish()
+    assert _raised(mesh.uvs.reshape(-1, 4, 2)).all() and (mesh.colours[:, 3] == 255).all()
+    # Stepped: the wall from the ground is the arcade, the wall above the lower roof is not.
+    builder = MeshBuilder("walls", uvs=True, colours=True)
+    a, b = np.array([[0.0, 0.0], [0.0, 10.0]]), np.array([[26.0, 0.0], [26.0, 10.0]])
+    add_wall_edges(builder, a, b, np.array([0.0, 12.0]), np.array([21.0, 27.0]), np.zeros(2), colour_bytes("#c8c0b0"), style=STYLE_ARCADE, bay=ARCADE_BAY)
+    mesh = builder.finish()
+    uv, alpha = mesh.uvs.reshape(-1, 4, 2), mesh.colours.reshape(-1, 4, 4)[:, 0, 3]
+    whole = np.floor((uv[:, 0, 0] + 0.5) / SEED_STRIDE)
+    assert sorted(alpha.tolist()) == [round(26 / 5.3 / 21 * 255), 255] and sorted((whole < 0).tolist()) == [False, True]
+    # A model: the same, face by face.
+    def wall(y, z0, z1):
+        return [[[0, y, z0], [26, y, z0], [26, y, z1]], [[0, y, z0], [26, y, z1], [0, y, z1]]]
+
+    shares = []
+    uv = city3d._wall_uvs(np.array(wall(0, 0, 21) + wall(10, 12, 27), float), np.array([0, 0, 1, 1]), True, None, None, STYLE_ARCADE, ARCADE_BAY, shares)
+    whole = np.floor((uv[:, 0, 0] + 0.5) / SEED_STRIDE)
+    assert (whole[:2] < 0).all() and (whole[2:] >= FACADE_SEEDS).all()  # the upper wall: raised, in the old form
+    assert np.allclose(shares[0][:2], 26 / 5.3 / 21) and np.isnan(shares[0][2:]).all()
+    assert (_decode(uv)[1][2:, 0] == round(15 / 3.5)).all()  # and it counts storeys again, not arches

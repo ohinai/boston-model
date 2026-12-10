@@ -13,12 +13,16 @@ import type { MeshStandardMaterial } from 'three';
  *            the state 0 an ordinary ground floor, 1 a shop front, 2 a wall that starts above the ground. A wall with a
  *            whole part of 0 or more says nothing about shops: on brick the ground floor has a shop front by chance, as it
  *            did before the pipeline knew where the shops are, so tiles built before still draw.
+ *            State 3 is a wall of a style of its own (mesh.py SHOP_STYLED), and its seed is then the style: 0 mirror glass
+ *            (fMirror), 1 an arcade (fArcade). Such a wall keeps its whole part even where it is too short for a bay.
  *   vUv.y  = (number of storeys) * 64 + the storey number up the wall, so the top of the wall is known
  *            (for the cornice). Both offsets are whole numbers; the cell pattern repeats once per unit
  *            and does not notice them. mesh.py (`add_walls(facade=True)`) writes them.
  *   colour = the wall colour (a palette guess, or a building:colour tag). That decides the kind of
  *            facade: reddish is brick, cool grey-blue on a tall building is a glass curtain wall,
  *            other tall buildings get ribbon windows between precast panels, the rest is cut stone.
+ *   alpha  = on the wall of an arcade, the width of one bay as a share of the wall's height (mesh.py bay_alpha); 1 (a byte of
+ *            255) on every other wall. The tiles' walls are opaque, so nothing else reads it.
  * A wall too short for a bay has u == 0 and stays blank (but a curved front made of many short facets
  * has u running on from one facet to the next, so its windows carry round the curve).
  *
@@ -33,10 +37,32 @@ import type { MeshStandardMaterial } from 'three';
  *     (`fine`).
  */
 
-const FACADE_FUNCTIONS = /* glsl */ `
+/* What glass shows of the sky and the town: for the facades, and for the walls of the far copy (farWalls). */
+const FACADE_SKY = /* glsl */ `
   // The sky in web/src/main.ts (HORIZON, ZENITH) in linear light, for glass to reflect.
   const vec3 SKY_HORIZON = vec3(0.558, 0.672, 0.775);
   const vec3 SKY_ZENITH = vec3(0.047, 0.181, 0.521);
+
+  // What a window shows when the view, mirrored in it, points 'y' above the horizon (-1 to 1).
+  vec3 fSkyColour(float y) {
+    vec3 sky = mix(SKY_HORIZON, SKY_ZENITH, pow(clamp(y, 0.0, 1.0), 0.5));
+    vec3 street = vec3(0.14, 0.16, 0.18); // below the horizon, glass shows the street and the buildings opposite
+    return mix(street, sky, smoothstep(-0.1, 0.3, y));
+  }
+
+  // What a wall of mirror glass shows 'up' storeys above the ground when the view, mirrored in it, points 'y' above the
+  // horizon. A sight line that, mirrored, does not clear the town round the tower shows the town: the lower storeys seen
+  // from the street, and every storey seen from above, where the mirror shows sunlit roofs and pavement. The model renders
+  // no mirror image, so the town is one colour.
+  vec3 fMirrorView(float y, float up) {
+    vec3 sky = mix(SKY_HORIZON, SKY_ZENITH, pow(clamp(y, 0.0, 1.0), 0.5));
+    vec3 town = mix(vec3(0.21, 0.20, 0.185), vec3(0.36, 0.35, 0.32), smoothstep(-0.05, -0.45, y));
+    float clear = up * 3.5 + 45.0 * y / sqrt(max(1.0 - y * y, 0.04));   // metres up, 45 m out from the wall along the mirrored line
+    return mix(town, sky, smoothstep(8.0, 34.0, clear));
+  }
+`;
+
+const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
   const float BAY = 3.0;     // metres per u (mesh.py BAY_WIDTH)
   const float STOREY = 3.5;  // metres per v (mesh.py FLOOR_HEIGHT)
 
@@ -66,12 +92,6 @@ const FACADE_FUNCTIONS = /* glsl */ `
   // The same for an interval repeated every unit.
   float fBand(float x, float lo, float hi, float w) {
     return fCover(x, lo, hi, w) + fCover(x, lo + 1.0, hi + 1.0, w) + fCover(x, lo - 1.0, hi - 1.0, w);
-  }
-
-  vec3 fSkyColour(float y) {
-    vec3 sky = mix(SKY_HORIZON, SKY_ZENITH, pow(clamp(y, 0.0, 1.0), 0.5));
-    vec3 street = vec3(0.14, 0.16, 0.18); // below the horizon, glass shows the street and the buildings opposite
-    return mix(street, sky, smoothstep(-0.1, 0.3, y));
   }
 
   // What glass reflects: more at a grazing angle, a little different from pane to pane.
@@ -246,6 +266,161 @@ const FACADE_FUNCTIONS = /* glsl */ `
     return colour;
   }
 
+  // Mirror glass (a wall that says so: mesh.py STYLE_MIRROR, the map's building:material=mirror): what a pane sends back. The
+  // coating mirrors at every angle, more at a grazing one, and only faintly in the tint of the wall's colour: in the MassGIS
+  // photographs of 2021 and 2023 the walls of 200 Clarendon are the colour of what they mirror, a twentieth bluer. 'tilt'
+  // moves the height of sky a pane shows and 'up' is how far up the wall it is, in storeys (fMirrorView).
+  // pipeline/boston_pipeline/lod.py (far_wall_colour) and farWalls below draw the far copy of such a wall from the same numbers.
+  vec3 fMirrorSky(vec3 base, float tilt, float up) {
+    vec3 tint = mix(vec3(1.0), base / max(dot(base, vec3(0.3333)), 1e-3), 0.25);
+    float fresnel = mix(0.55, 0.92, pow(1.0 - clamp(fView.z, 0.0, 1.0), 4.0));
+    return fMirrorView(clamp(fSky + tilt, -1.0, 1.0), up) * fresnel * tint;
+  }
+
+  // A wall of mirror glass: one tall pane to a storey, two to a bay, a dark gasket of a few centimetres between them and nothing
+  // else: no spandrel, no sill, no cornice. A wall too short for a bay ('narrow') has the storey lines alone.
+  vec3 fMirror(vec3 base, vec2 f, vec2 id, vec2 fw, bool narrow) {
+    float column = floor(f.x * 2.0);
+    vec2 pf = vec2(fract(f.x * 2.0), f.y);
+    vec2 pw = vec2(fw.x * 2.0, fw.y);
+    vec2 pid = vec2(id.x * 2.0 + column, id.y);
+    float joint = 1.0 - fCover(pf.y, 0.008, 0.992, pw.y) * (narrow ? 1.0 : fCover(pf.x, 0.02, 0.98, pw.x));
+    // No two panes lie quite in one plane, so each shows a slightly different height of sky: the quilted look of such a wall.
+    float tilt = (fHash(pid + 2.3) - 0.5) * 0.08 * fVary;
+    float tone = mix(1.0, mix(0.94, 1.06, fHash(pid + 5.5)), fVary);
+    fGlass = 1.0 - joint;
+    fEmit = fMirrorSky(base, tilt, id.y + f.y) * tone * fGlass;
+    return mix(base * 0.02, vec3(0.016, 0.018, 0.022), joint);   // next to no colour of its own: a mirror is seen by what it shows
+  }
+
+  // The width of one bay of this wall as a share of the wall's height, where the wall says (the alpha of its colour: mesh.py
+  // bay_alpha); else from the usual bay and storey.
+  float fBayShare(float floors) {
+    #ifdef USE_COLOR_ALPHA
+      if (vColor.a < 0.998) return max(vColor.a, 0.004);
+    #endif
+    return BAY / (STOREY * max(floors, 1.0));
+  }
+
+  // Inside an upright opening with a round head, 'halfW' wide each side of x = 0, from y0 up to yTop: 1 inside, 0 outside, smooth
+  // over a pixel of size px. Every length in one unit, so the head is a true half circle.
+  float fRoundHead(vec2 p, float halfW, float y0, float yTop, float px) {
+    float yc = yTop - halfW;
+    float dBox = max(abs(p.x) - halfW, max(y0 - p.y, p.y - yc));
+    float dCirc = length(p - vec2(0.0, yc)) - halfW;
+    return clamp(0.5 - min(dBox, dCirc) / max(px, 1e-5), 0.0, 1.0);
+  }
+
+  // An arcade (mesh.py STYLE_ARCADE, the project's facade:style=arcade): a wall of cut stone in the manner of a Renaissance
+  // palace. From the ground: a base course; a plain storey with one small window to a bay; a belt course; then to every bay a tall
+  // round-arched window between piers, a panel of stone under its glass and a roundel over every pier; an architrave, a plain
+  // frieze, a cornice on dentils and a line of copper cresting. Heights are shares of the wall's height ('t', 0 at the foot and
+  // 1 at the top; 'tw' is a pixel's size in it), widths are shares of the bay (f.x), and 'share' is the bay's width over the
+  // wall's height, so that lengths across and up compare and the arches are round. These shares are the generic shape.
+  // 'pier' is a cell at an end of the wall, where the arcade stops short of the corner (mesh.py ARCADE_END): plain wall under
+  // the same courses and cornice. 'arches' is how many arches the wall has.
+  vec3 fArcade(vec3 base, vec2 f, vec2 id, vec2 fw, float t, float tw, float share, float seed, bool pier, float arches) {
+    vec2 p = vec2((f.x - 0.5) * share, t);          // across from the middle of the bay, and up: both in wall heights
+    vec2 pw = vec2(fw.x * share, tw);
+    float px = max(pw.x, pw.y);
+    float fineVis = 1.0 - smoothstep(0.003, 0.010, px);   // things a hand wide: glazing bars, dentils, joints
+    float trimVis = 1.0 - smoothstep(0.010, 0.030, px);   // bands, mouldings and openings
+    vec3 trim = base * 1.13;
+    vec3 bronze = vec3(0.030, 0.034, 0.030);
+    bool ground = t < 0.385;
+
+    // Ashlar: courses of cut stone that run on from bay to bay, deeper and with heavier joints in the ground storey.
+    float courseH = ground ? 0.0225 : 0.0185;
+    float blockW = courseH * 2.7;
+    float row = floor(t / courseH);
+    float along = (id.x + f.x) * share / blockW + 0.5 * mod(row, 2.0);
+    vec2 bf = vec2(fract(along), fract(t / courseH));
+    vec2 bw = vec2(pw.x / blockW, tw / courseH);
+    float visY = 1.0 - smoothstep(0.35, 0.75, bw.y);
+    float visX = visY * (1.0 - smoothstep(0.35, 0.75, bw.x));
+    float bed = ground ? 0.13 : 0.06;
+    float head = 0.03;
+    float jy = fBand(bf.y, 0.0, bed, bw.y);
+    float jx = fBand(bf.x, 0.0, head, bw.x);
+    float joints = mix(bed + head - bed * head, jy + (1.0 - jy) * mix(head, jx, visX), visY);
+    vec3 block = base * mix(1.0, mix(0.93, 1.07, fHash(vec2(floor(along), row) + seed * 7.0)), visX);
+    vec3 colour = mix(block, base * 0.74, joints);
+    fGlass = 0.0;
+    fEmit = vec3(0.0);
+
+    colour = mix(colour, base * 0.62, fCover(t, 0.0, 0.04, tw) * trimVis);   // the base course
+
+    if (ground && !pier) {
+      // One small window to a bay, in a plain raised surround.
+      float hw = 0.105 * share;
+      float surround = fBox(p, vec2(-hw - 0.006, 0.142), vec2(hw + 0.006, 0.288), pw);
+      float opening = fBox(p, vec2(-hw, 0.15), vec2(hw, 0.28), pw);
+      colour = mix(colour, trim, surround * trimVis);
+      float bars = fCover(p.x, -0.0025, 0.0025, pw.x) + fCover(t, 0.2125, 0.2175, tw);
+      bars = mix(0.10, clamp(bars, 0.0, 1.0), fineVis);
+      vec2 wid = id + vec2(3.0, 31.0);
+      colour = mix(colour, mix(fInterior(wid, 0.0), bronze, bars), opening);
+      fGlass = opening * (1.0 - bars);
+      fEmit = fReflection(0.10, wid, vec3(1.0)) * fGlass;
+    }
+
+    // The belt course under the arcade, and the shadow it casts.
+    colour *= 1.0 - 0.30 * fCover(t, 0.370, 0.385, tw) * trimVis;
+    colour = mix(colour, trim, fCover(t, 0.385, 0.415, tw) * trimVis);
+
+    // The arcade: an opening with a round head in every bay, its moulding, the imposts on the piers and a roundel over each.
+    float hw = 0.30 * share;
+    float y0 = 0.415;
+    float yTop = 0.795;
+    float yc = yTop - hw;
+    float opening = pier ? 0.0 : fRoundHead(p, hw, y0, yTop, px);
+    float ring = pier ? 0.0 : fRoundHead(p, hw + 0.011, y0, yTop + 0.011, px) - opening;
+    colour = mix(colour, trim, clamp(ring, 0.0, 1.0) * trimVis);
+    float impost = fCover(t, yc - 0.009, yc + 0.004, tw) * (pier ? 1.0 : 1.0 - fCover(p.x, -hw - 0.011, hw + 0.011, pw.x));
+    colour = mix(colour, trim, impost * trimVis);
+    if (arches > 0.5) {   // a roundel over every pier of the arcade, the end ones too
+      vec2 q = vec2(0.5 * share - abs(p.x), t - (yc + 0.66 * hw));   // from the nearer bay line, where a pier's middle is
+      colour = mix(colour, trim, clamp(0.5 - (length(q) - 0.017) / max(px, 1e-5), 0.0, 1.0) * trimVis);
+      colour = mix(colour, base * 0.80, clamp(0.5 - (length(q) - 0.008) / max(px, 1e-5), 0.0, 1.0) * fineVis);
+    }
+
+    if (opening > 0.003) {
+      // The window stands back in the wall: where the sight line meets it moves with the viewing angle (as in fWindow).
+      float depth = 0.115 * share;   // about 0.6 m in a bay of 5.2 m
+      vec2 g = p + clamp(-fView.xy / max(fView.z, 0.3) * depth, vec2(-0.6 * hw), vec2(0.6 * hw)) * trimVis;
+      float onGlass = min(fRoundHead(g, hw, y0, yTop, px), opening) / opening;
+      // A sight line that misses the window meets the sill (lit), a jamb, or the soffit of the arch (dark).
+      vec3 reveal = trim * (g.y < y0 ? 0.95 : (g.y > yc ? 0.38 : 0.62));
+      // Under the glass a panel of stone, then a sill, then a bronze lattice of small square panes up into the head.
+      float panelTop = 0.535;
+      float panel = fCover(g.y, y0 - 1.0, panelTop, tw);
+      float sill = fCover(g.y, panelTop, panelTop + 0.012, tw);
+      float pane = 2.0 * hw / 6.0;   // six panes across
+      vec2 cell = vec2((g.x + hw) / pane, (g.y - panelTop) / pane);
+      float bars = fBand(fract(cell.x), -0.08, 0.08, pw.x / pane) + fBand(fract(cell.y), -0.08, 0.08, tw / pane);
+      bars = mix(0.28, clamp(bars, 0.0, 1.0), fineVis);
+      vec2 wid = vec2(id.x * 8.0 + floor(cell.x), floor(cell.y) + 40.0);
+      vec3 inside = mix(fInterior(wid, -0.5), bronze, bars);
+      inside = mix(inside, trim * 0.93, panel);
+      inside = mix(inside, trim, sill);
+      float glass = opening * onGlass * (1.0 - panel) * (1.0 - sill) * (1.0 - bars);
+      fGlass = glass;
+      fEmit = fReflection(0.10, wid, vec3(1.0)) * glass;
+      colour = mix(colour, mix(reveal, inside, onGlass), opening);
+    }
+
+    // Over the arches: an architrave, a plain frieze (its inscription is not drawn), dentils, the cornice and its shadow, and the
+    // cresting of weathered copper along the eaves.
+    colour = mix(colour, trim, fCover(t, 0.835, 0.847, tw) * trimVis);
+    colour = mix(colour, base * 1.05, fCover(t, 0.847, 0.905, tw) * trimVis);
+    float teeth = fBand(fract((id.x + f.x) * share / 0.012), 0.0, 0.55, pw.x / 0.012);
+    colour = mix(colour, mix(base * 0.55, trim, mix(0.55, teeth, fineVis)), fCover(t, 0.905, 0.925, tw) * trimVis);
+    colour *= 1.0 - 0.35 * fCover(t, 0.925, 0.936, tw) * trimVis;
+    colour = mix(colour, trim * 1.04, fCover(t, 0.936, 0.978, tw) * trimVis);
+    colour = mix(colour, vec3(0.115, 0.30, 0.24), fCover(t, 0.978, 1.0, tw) * trimVis);
+    return colour;
+  }
+
   // Whether a point of a cell lies inside an arch (metres, so that the semicircle is round): a box from y0 to the springing line
   // and a semicircle over it up to y1, centred on cx and halfW wide each side, all in cell fractions. 1 inside, 0 outside, smooth at the edge.
   float fArch(vec2 f, vec2 fw, float cx, float halfW, float y0, float y1) {
@@ -389,10 +564,14 @@ const FACADE_FUNCTIONS = /* glsl */ `
     float special = 0.0;
     if (fSaid) {
       float code = -wallSeed - 1.0;               // seed + 4 * state
-      float state = floor(code / 4.0);            // 0 no shop front, 1 a shop front, 2 starts above the ground
+      float state = floor(code / 4.0);            // 0 no shop front, 1 a shop front, 2 starts above the ground, 3 a style of its own
       wallSeed = code - 4.0 * state;
       fShops = state > 0.5 && state < 1.5;
-      fRaised = state > 1.5;
+      fRaised = state > 1.5 && state < 2.5;
+      if (state > 2.5) {                          // mesh.py SHOP_STYLED: the seed is the style, 0 mirror glass and 1 an arcade
+        special = 2.0 + wallSeed;
+        wallSeed = 0.0;
+      }
     } else {
       special = floor(wallSeed / 8.0);            // 8 or more: a special style of wall (mesh.py FACADE_STYLE_STRIDE); 1 is a ballpark's outside
       wallSeed -= 8.0 * special;
@@ -414,13 +593,21 @@ const FACADE_FUNCTIONS = /* glsl */ `
     // Near the ground the street shades the wall.
     float shade = (fRaised || floors < 0.5) ? 1.0 : mix(0.84, 1.0, smoothstep(0.0, 1.6, v));
 
-    if (fw.x < 2e-5) return base * shade;   // a wall too short for a bay stays blank
+    bool mirror = special > 1.5 && special < 2.5;
+    bool arcade = special > 2.5 && special < 3.5 && floors > 0.5;   // an arcade's 'floors' is its arches plus one (mesh.py ARCADE_END)
+    if (fw.x < 2e-5) {   // a wall too short for a bay stays blank: plain wall, or plain mirror
+      if (!mirror) return base * shade;
+      fVary = 0.0;
+      return fMirror(base, vec2(0.5, fract(v)), vec2(0.0, floor(v)), vec2(1.0, fw.y), true);
+    }
 
     vec2 cell = vec2(raw.x, v);
     vec2 id = floor(cell);
     vec2 f = fract(cell);
-    float detail = 1.0 - smoothstep(0.10, 0.40, max(fw.x, fw.y));
-    float fine = 1.0 - smoothstep(0.03, 0.09, max(fw.x, fw.y));
+    // An arcade's v counts its arches, not storeys: what fades from sight is a bay across and about a third of the wall up.
+    float span = arcade ? max(fw.x, 3.0 * fw.y / floors) : max(fw.x, fw.y);
+    float detail = 1.0 - smoothstep(0.10, 0.40, span);
+    float fine = 1.0 - smoothstep(0.03, 0.09, span);
     fVary = clamp((detail - 0.25) / 0.6, 0.0, 1.0);
     float topDist = floors > 0.5 ? floors - v : 99.0;
     // One number per wall, from its colour and its seed. The colour arrives interpolated, so it is rounded back to its
@@ -430,7 +617,7 @@ const FACADE_FUNCTIONS = /* glsl */ `
     // What kind of wall is it? Reddish is brick; cool grey-blue and tall is glass; the rest is stone or concrete.
     float brick = smoothstep(1.4, 1.8, base.r / max(base.g, 0.002));
     float cool = smoothstep(1.03, 1.22, base.b / max(base.r, 0.002)) * (1.0 - brick);
-    float glassWall = cool * smoothstep(6.5, 9.5, floors);
+    float glassWall = arcade ? 0.0 : cool * smoothstep(6.5, 9.5, floors);   // an arcade is cut stone however many arches it counts
 
     // The average of each kind of wall, for when a cell is only a few pixels across: wall and window mixed by their share.
     vec3 tint = mix(vec3(1.0), base / max(dot(base, vec3(0.3333)), 1e-3), 0.7);
@@ -440,15 +627,27 @@ const FACADE_FUNCTIONS = /* glsl */ `
     int style = 0;
     if (glassWall > 0.5) {
       style = 2; share = 0.72; farWall = base * 0.42; f0 = 0.24;
-    } else if (brick < 0.5 && floors > 7.5) {
+    } else if (brick < 0.5 && floors > 7.5 && !arcade) {
       style = 1; share = 0.50; farWall = base; f0 = 0.16;
     }
     vec3 farColour = mix(farWall, vec3(0.03), share * 0.85);
     vec3 farEmit = fSkyColour(fSky) * mix(f0, 0.85, pow(1.0 - clamp(fView.z, 0.0, 1.0), 4.0)) * share * 0.85 * (style == 2 ? tint : vec3(1.0));
+    if (mirror) {   // all mirror, but for the gaskets
+      farColour = base * 0.02;
+      farEmit = fMirrorSky(base, 0.0, v) * 0.94;
+      share = 0.94 / 0.85;
+    }
 
     vec3 nearColour = farColour;
     if (detail > 0.004) {
-      if (special > 0.5) {
+      if (mirror) {
+        nearColour = fMirror(base, f, id, fw, false);
+      } else if (arcade) {
+        float bayAlong = raw.x - 256.0 * floor((raw.x + 0.5) / 256.0) - 0.65;   // bays along from the first arch (mesh.py ARCADE_END)
+        float bayId = floor(bayAlong);
+        bool pier = bayId < -0.5 || bayId > floors - 1.5;
+        nearColour = fArcade(base, vec2(bayAlong - bayId, f.y), vec2(bayId, id.y), fw, v / floors, fw.y / floors, fBayShare(floors), seed, pier, floors - 1.0);
+      } else if (special > 0.5 && special < 1.5) {
         nearColour = fBallpark(base, f, id, fw, floors, topDist, seed, fine);
       } else if (style == 2) {
         nearColour = fCurtain(base, f, id, fw, floors, topDist, seed, detail, fine);
@@ -480,5 +679,51 @@ export function facade(material: MeshStandardMaterial): void {
         '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.2, fGlass);',
       )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fEmit;');
+  };
+}
+
+/*
+ * A wall of the far copy (web/src/lod.ts) has no UVs and no windows: only the colour a facade fades to at a distance, and in
+ * the alpha of that colour how much of it is the wall itself (pipeline/boston_pipeline/lod.py far_wall_colour: 1, a byte of
+ * 255, on everything that is not a wall). The rest is the sky its glass sends back when the wall is seen level, and this
+ * draws it as `facadeColour` draws it on a wall of the full tiles: as light the wall gives out, so it does not go dark on the
+ * side of a tower the sun is not on, and for the direction the wall is seen from. Looked up at, glass shows a deeper sky;
+ * looked down on from the air, the street; seen along its length, more of either; and mirror glass (hardly any of the colour
+ * is the wall) shows the town in its lowest storeys and from above, as fMirrorSky has it.
+ */
+const FAR_WALL = /* glsl */ `
+  farGlow = vec3(0.0);
+  farGlass = 0.0;
+  #ifdef USE_COLOR_ALPHA
+    if (vColor.a < 0.998) {
+      float lit = vColor.a;
+      vec3 sent = diffuseColor.rgb * (1.0 - lit);   // the sky the wall sends back when seen level (lod.py SKY_FAR)
+      diffuseColor.rgb *= lit;
+      vec3 farN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+      vec3 farUp = normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
+      vec3 farV = normalize(vViewPosition);
+      float y = dot(reflect(-farV, farN), farUp);
+      float grazing = pow(1.0 - clamp(dot(farV, farN), 0.0, 1.0), 4.0);
+      if (lit < 0.12) {   // mirror glass (lod.py MIRROR_FAR is the 0.58)
+        float height = (cameraPosition - vViewPosition * mat3(viewMatrix)).y;   // metres above the ground: the cells' land is at 0
+        farGlow = sent * fMirrorView(y, height / 3.5) / fMirrorView(0.05, 99.0) * mix(0.55, 0.92, grazing) / 0.58;
+      } else {
+        float f0 = mix(0.24, 0.10, smoothstep(0.6, 0.98, lit));   // a curtain wall of glass, down to the windows of a stone one
+        farGlow = sent * fSkyColour(y) / fSkyColour(0.05) * mix(f0, 0.85, grazing) / f0;
+      }
+      farGlass = min(1.0, (1.0 - lit) * 1.4);
+    }
+    diffuseColor.a = 1.0;
+  #endif
+`;
+
+/** Let the walls of the far copy send back the sky as the facades do, from the alpha of their colour. */
+export function farWalls(material: MeshStandardMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${FACADE_SKY}\nvec3 farGlow;\nfloat farGlass;\nvoid main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${FAR_WALL}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.2, farGlass);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += farGlow;');
   };
 }

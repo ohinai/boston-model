@@ -200,6 +200,7 @@ SHINGLE_BUILDINGS = {"house", "detached", "semidetached_house", "terrace", "resi
 MATERIAL_PALETTES = {
     "brick": BRICK, "stone": STONE, "sandstone": STONE, "limestone": STONE, "granite": STONE,
     "concrete": CONCRETE, "plaster": STONE, "wood": WOOD, "vinyl": VINYL, "glass": GLASS, "metal": CONCRETE, "steel": GLASS,
+    "mirror": GLASS,
 }
 NAMED_COLOURS = {
     "white": "#f2f0ea", "black": "#2b2b2d", "grey": "#8f8f8f", "gray": "#8f8f8f",
@@ -250,6 +251,10 @@ class Building:
     # Where the map has shops on the ground floor (see `assign_shop_fronts`): one (x, y, nx, ny) per place, the point on the outline
     # (world metres) nearest the place and the outward normal there. mesh.shop_walls turns them into the walls that carry a shop front.
     fronts: tuple = ()
+    # Set where the building, drawn as one block, stands partly inside a taller block (overlaps.py): what is left of it, each
+    # piece a footprint with its foot and its top in metres. An empty tuple: all of it is inside, and nothing of it is drawn.
+    # None is the whole footprint from `min_height` to `height`.
+    pieces: tuple | None = None
 
 
 @dataclass
@@ -754,6 +759,39 @@ def storey_height(tags: dict, rise: float) -> float | None:
     return storey if STOREY_RANGE[0] <= storey <= highest else None
 
 
+# Walls the facade shader draws in a style of their own (web/src/facade.ts), whatever their colour:
+# - mirror glass, `building:material=mirror` (OpenStreetMap's value for it): a curtain wall that is all mirror, one tall pane
+#   to a storey and no spandrel to be seen, showing the sky. 200 Clarendon (the Hancock tower) is tagged so;
+# - an arcade, the project's own tag `facade:style=arcade`, set through a fix: a plain ground storey with small windows, a belt
+#   course, a row of tall round-arched windows between piers, a frieze and a cornice (the Boston Public Library's McKim
+#   Building). The wall's length and height are data; the shares of its height that the storeys take and the arches, one about
+#   every ARCADE_BAY metres, are the generic shape. `facade:bay` (metres) states another width for a bay.
+FACADE_STYLE_TAG = "facade:style"
+FACADE_BAY_TAG = "facade:bay"
+ARCADE_BAY = 5.2
+
+
+def facade_style(tags: dict) -> int:
+    """The style of its own a building's walls are drawn in (mesh.STYLE_MIRROR, mesh.STYLE_ARCADE), or 0 for the ordinary kinds."""
+    from .mesh import STYLE_ARCADE, STYLE_MIRROR
+
+    if str(tags.get(FACADE_STYLE_TAG, "")).strip().lower() == "arcade":
+        return STYLE_ARCADE
+    if str(tags.get("building:material", "")).strip().lower() == "mirror":
+        return STYLE_MIRROR
+    return 0
+
+
+def facade_bay(tags: dict) -> float | None:
+    """The width of one bay of a building's walls where it is not the ordinary one: an arcade's (ARCADE_BAY, or `facade:bay`)."""
+    from .mesh import STYLE_ARCADE
+
+    if facade_style(tags) != STYLE_ARCADE:
+        return None
+    stated = parse_length(tags.get(FACADE_BAY_TAG))
+    return stated if stated and 2.0 <= stated <= 15.0 else ARCADE_BAY
+
+
 # A structure with no windows. The map has a chimney, a stack, a tank, a silo or a bridge's tower as a building
 # (`building=yes` with `man_made=*`), and drawn like one it got rows of office windows up its shaft. Its walls are plain,
 # unless the map counts storeys in it (`building:levels`, or the project's `facade:storeys`): a tower with storeys is a building.
@@ -1077,6 +1115,7 @@ def element_id(element: dict) -> str:
 def classify(elements: list[dict]) -> Scene:
     """Interpret source elements: OpenStreetMap data with this repository's fixes applied."""
     scene = Scene()
+    outlines: dict[str, set[str]] = {}  # a building mapped as a relation: the ways that are its outline
     for element in elements:
         tags = element.get("tags") or {}
         kind = element["type"]
@@ -1115,14 +1154,30 @@ def classify(elements: list[dict]) -> Scene:
             polygons = _relation_polygons(element)
             if "building" in tags or "building:part" in tags:
                 _add_building(scene, ident, tags, polygons, patched)
+                if "building" in tags:
+                    outlines[ident] = {f"w{m['ref']}" for m in element.get("members", ()) if m.get("type") == "way" and m.get("role") != "inner" and "ref" in m}
             else:
                 _add_area(scene, ident, tags, polygons)
+    _drop_doubled_outlines(scene, outlines)
     _drop_outlines_with_parts(scene)
     from . import stadium  # stands, field walls and stadium parts (stadium.py); imported here because it imports this module
 
     stadium.augment(scene)
     assign_shop_fronts(scene)  # which walls have shop fronts (drawn by web/src/facade.ts)
     return scene
+
+
+def _drop_doubled_outlines(scene: Scene, outlines: dict[str, set[str]]) -> None:
+    """A building mapped twice, as a relation and as that relation's own outline, is drawn once.
+
+    Mappers sometimes tag both (500 Kendall Street, the Little Building, the Farnsworth Garage: seven relations in the
+    `boston` area). Drawn twice, the two stand in each other's walls, and which wall shows changes from pixel to pixel
+    and from frame to frame. The relation stays: it has the courtyards, and in each of the seven the fuller tags. An
+    outline tagged as a part of the building is not a second building and stays."""
+    drawn = {building.id for building in scene.buildings}
+    doubled = {way for relation, ways in outlines.items() if relation in drawn for way in ways}
+    if doubled:
+        scene.buildings = [building for building in scene.buildings if building.part or building.id not in doubled]
 
 
 def _drop_outlines_with_parts(scene: Scene) -> None:

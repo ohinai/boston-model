@@ -12,7 +12,7 @@ from shapely.geometry import Polygon, box
 from boston_pipeline import city3d, world
 from boston_pipeline.city3d import FT, Faces, Model, Shell
 from boston_pipeline.features import Building, RoofTags, Scene
-from boston_pipeline.mesh import MeshBuilder, colour_bytes
+from boston_pipeline.mesh import STOREY_STRIDE, MeshBuilder, colour_bytes
 
 WALL, ROOF = colour_bytes("#a05a44"), colour_bytes("#555555")
 GROUND = 3.0  # metres above the datum, where the synthetic models stand
@@ -172,6 +172,78 @@ def test_walls_wound_the_wrong_way_round_are_noticed():
     flipped[walls] = flipped[walls][:, ::-1]
     found, outline = city3d.faces(flipped)
     assert city3d.inverted_share(found, shapely.union_all(outline)) > 0.9
+
+
+# The City's models stand a kilometre or two from the world's origin, and the reader first told planes apart by their
+# distance from it. These shapes stand as far out, where that went wrong.
+FAR = 1700.0  # metres along a plane from the point of it nearest the origin
+
+
+def wall_at(angle, offset, width=16.0, z0=0.0, z1=30.0, along=FAR):
+    """A wall in the vertical plane that faces `angle` degrees round from east and passes `offset` metres from the origin,
+    `width` wide about the point `along` metres along the plane."""
+    n = np.array([np.cos(np.radians(angle)), np.sin(np.radians(angle))])
+    t = np.array([-n[1], n[0]])
+    a, b = offset * n + (along - width / 2) * t, offset * n + (along + width / 2) * t
+    return quad((*a, z0), (*b, z0), (*b, z1), (*a, z1))
+
+
+def slope_at(tilt, offset, along=1500.0):
+    """A roof slope 8 x 10 m that falls to the east by `tilt` degrees, in the plane that passes `offset` metres from the origin."""
+    n = np.array([np.sin(np.radians(tilt)), 0.0, np.cos(np.radians(tilt))])
+    u, v = np.array([np.cos(np.radians(tilt)), 0.0, -np.sin(np.radians(tilt))]), np.array([0.0, 1.0, 0.0])
+    p = offset * n + along * u
+    return quad(tuple(p - 4 * u - 5 * v), tuple(p + 4 * u - 5 * v), tuple(p + 4 * u + 5 * v), tuple(p - 4 * u + 5 * v))
+
+
+def planes_of(found: Faces, wall: bool):
+    """For each face made, how far its corners stand from the origin along its own normal: (least, most)."""
+    out = []
+    for f in np.nonzero(found.wall == wall)[0]:
+        t = found.triangles[found.face == f].astype(float)
+        cross = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        n = cross[np.argmax(np.linalg.norm(cross, axis=1))]
+        depth = t.reshape(-1, 3) @ (n / np.linalg.norm(n))
+        out.append((float(depth.min()), float(depth.max())))
+    return sorted(out)
+
+
+def test_two_walls_metres_apart_are_two_walls_however_far_from_the_origin_they_stand():
+    # A fifth of a degree between them: 6 m apart out here, and each as far from the origin as the other, which is all the
+    # first reader compared. It drew them as one wall, half way between the two.
+    front, back = wall_at(100.1, 300.02), wall_at(100.3, 300.02)
+    assert np.array(front)[:, :, :2].mean(axis=(0, 1)) @ [np.cos(np.radians(100.3)), np.sin(np.radians(100.3))] == pytest.approx(300.02 + 5.93, abs=0.01)
+    found, _ = city3d.faces(np.array(front + back, float))
+    assert found.wall.sum() == 2 and areas(found)[0] == pytest.approx(2 * 16 * 30)
+    assert planes_of(found, True) == [pytest.approx((300.02, 300.02), abs=1e-3)] * 2  # each in its own plane, where it was
+
+
+def test_a_wall_whose_triangles_are_a_hair_out_of_line_is_one_wall():
+    a, b, c, d = wall_at(100.1, 300.02, width=12.0)[0] + wall_at(100.1, 300.02, width=12.0)[1][2:]
+    n = np.array([np.cos(np.radians(100.1)), np.sin(np.radians(100.1)), 0.0])
+    d = tuple(np.array(d) + 0.02 * n)  # one corner 2 cm out: a tenth of a degree between the two triangles
+    found, _ = city3d.faces(np.array(quad(a, b, c, d), float))
+    assert found.wall.sum() == 1 and areas(found)[0] == pytest.approx(12 * 30, abs=0.1)
+    least, most = planes_of(found, True)[0]
+    assert most - least < 1e-3  # flat
+    assert found.triangles.reshape(-1, 3).astype(float) @ n == pytest.approx(300.02, abs=0.03)  # and within the hair of where it was
+
+
+def test_a_wall_that_leans_is_stood_up_where_it_is():
+    lean = np.array(wall_at(100.1, 300.02, width=12.0, z1=10.0), float)
+    lean[:, :, :2] += (lean[:, :, 2:3] - 5.0) * np.tan(np.radians(3)) * np.array([np.cos(np.radians(100.1)), np.sin(np.radians(100.1))])
+    found, _ = city3d.faces(lean)  # each triangle is its own vertical face, at its own middle: nothing joins them, nothing is lost
+    assert found.wall.all() and areas(found)[0] == pytest.approx(12 * 10, abs=0.1)
+    assert all(abs(least - 300.02) < 0.3 and most - least < 1e-3 for least, most in planes_of(found, True))
+
+
+def test_two_roof_slopes_one_above_the_other_are_two_roofs_however_far_from_the_origin():
+    upper, lower = slope_at(30.0, 889.03), slope_at(30.2, 889.03)  # a fifth of a degree: the lower lies 6 m under the upper
+    assert np.array(upper)[:, :, 2].mean() - np.array(lower)[:, :, 2].mean() == pytest.approx(6.1, abs=0.1)
+    found, outline = city3d.faces(np.array(upper + lower, float))
+    assert (~found.wall).sum() == 2 and areas(found)[1] == pytest.approx(2 * 8 * 10, abs=0.01)
+    assert planes_of(found, False) == [pytest.approx((889.03, 889.03), abs=1e-3)] * 2
+    assert len(outline) == 2
 
 
 # -------------------------------------------------------------------------------------------------- below the ground
@@ -411,7 +483,8 @@ def test_a_wall_is_a_facade_counted_in_bays_and_storeys_over_the_whole_face():
     walls, _ = drawn(shell_of(np.array(walls_of(0, 0, 12, 10, GROUND - 3, GROUND + 9) + flat_roof(0, 0, 12, 10, GROUND + 9), float)))
     u, v = walls.uvs[:, 0], walls.uvs[:, 1]
     storeys = np.round(9.0 / 3.5)  # 3 storeys on every wall
-    assert (np.floor(v / 64) == storeys).all() and v.min() == pytest.approx(storeys * 64) and v.max() == pytest.approx(storeys * 64 + storeys)
+    stride = STOREY_STRIDE
+    assert (np.floor(v / stride) == storeys).all() and v.min() == pytest.approx(storeys * stride) and v.max() == pytest.approx(storeys * stride + storeys)
     seed, along = np.floor(u / 256), u % 256
     assert set(seed.tolist()) <= {0.0, 1.0, 2.0, 3.0}  # a seed from 0 to 3: a wall on the ground
     assert along.min() == pytest.approx(0.0) and along.max() == pytest.approx(4.0)  # the 12 m walls hold 4 bays of 3 m, the 10 m ones 3

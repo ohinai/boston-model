@@ -183,7 +183,10 @@ export class City {
    * address. (`?lod=tint` paints it pink, to see where it is drawn.)
    */
   readonly lod?: Lod;
+  /** Called when a full tile has come into the scene or left it: what casts shadows has changed. */
+  onChange?: () => void;
 
+  private radiusStated = false; // `?radius=` is in the address
   private readonly tiles = new Map<string, Tile>();
   private readonly materials = new Map<string, Material>();
   private readonly loader = new GLTFLoader();
@@ -233,7 +236,26 @@ export class City {
       this.loadRadius = LOD_LOAD_RADIUS;
     }
     const radius = Number(query.get('radius'));
-    if (radius >= 1) this.loadRadius = radius;
+    if (radius >= 1) {
+      this.loadRadius = radius;
+      this.radiusStated = true;
+    }
+  }
+
+  /**
+   * Load full tiles as far as `metres` from now on: the viewer's performance setting (quality.ts). That is the reach with
+   * the simplified model filling in beyond; without it the tiles go half as far again, as they always have (1800 m to
+   * 1200 m). A `?radius=` in the address stays. With a `focus` (a scene position) the tiles beyond the new reach are dropped at
+   * once: `update` lets a loaded tile stay 400 m past the reach, so that one at the edge is not loaded and dropped over and
+   * over, and a walker who asks for speed should not have to walk that far to get it.
+   */
+  setReach(metres: number, focus?: Vector3): void {
+    if (this.radiusStated) return;
+    this.loadRadius = this.lod ? metres : metres * (1800 / LOD_LOAD_RADIUS);
+    if (!focus) return;
+    for (const tile of this.tiles.values()) {
+      if (tile.state === 'ready' && Math.hypot(tile.centre.x - focus.x, tile.centre.z - focus.z) > this.loadRadius) this.unload(tile);
+    }
   }
 
   /** Start loading what is near `focus` (a scene position) and drop what is far. */
@@ -250,6 +272,14 @@ export class City {
       void this.load(tile);
     }
     this.lod?.update(focus); // after the tiles, which come first
+  }
+
+  /**
+   * Whether a tile or a block of the simplified model is on its way now. Turning one into scene objects holds frames up,
+   * so a frame rate read meanwhile says little about how fast the scene is drawn (quality.ts).
+   */
+  get busy(): boolean {
+    return this.loading > 0 || (this.lod?.busy ?? false);
   }
 
   /** How many full tiles are loaded, near or far. */
@@ -434,6 +464,7 @@ export class City {
       tile.state = 'ready';
       this.scene.add(group);
       this.lod?.setFull(tile.key, true); // the full tile replaces its simplified cell
+      this.onChange?.();
     } catch (error) {
       console.error(`tile ${tile.glb} failed to load`, error);
       tile.state = 'idle';
@@ -450,6 +481,7 @@ export class City {
     tile.group = tile.bvh = tile.bounds = tile.semantics = tile.trunks = undefined;
     tile.state = 'idle';
     this.lod?.setFull(tile.key, false); // and the simplified cell comes back
+    this.onChange?.();
   }
 
   /** One shared material per layer, taking its colour and finish from the tile data. */

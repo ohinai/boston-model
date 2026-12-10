@@ -240,6 +240,10 @@ this page in the same pull request.
   ([Q1479078](https://www.wikidata.org/wiki/Q1479078)), the Harvard Bridge a girder bridge (Q1587840), the Boston
   University Bridge a steel truss bridge (Q894601). The lidar and the aerial photographs see a bridge from above
   and cannot tell.
+  Also the style of the Boston Public Library's McKim Building, Renaissance Revival architecture
+  (Q4948040, `architectural style`), which is why its fronts are drawn as an arcade, and the 60 storeys of
+  200 Clarendon (Q798416, `floors above ground`), which its outline in OpenStreetMap states as well
+  (`fixes/copley/`).
 - **What:** the `instance of` statements of the bridge's item. Nothing is measured from it.
 - **Licence:** CC0. Give the item's id in the fix's `why`.
 - **Access:** `https://www.wikidata.org/w/api.php` (`wbsearchentities`, `wbgetentities`); it answers a fast client

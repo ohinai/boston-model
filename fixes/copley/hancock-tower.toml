@@ -1,0 +1,16 @@
+# 200 Clarendon, the Hancock tower (outline w405843558, Wikidata Q798416). Its tower part w29623484 is tagged
+# building:material=mirror in OpenStreetMap, which the pipeline draws as mirror glass (features.facade_style); nothing here
+# says so again. Measured in the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation Program):
+# the main roof is at 243.0 m NAVD88 over nearly the whole plan and the pavement round the foot at 3.05, so the tower stands
+# 239.9 m; the City's 3D model, which draws it, has 240.45 m and OpenStreetMap 241 m. The roof's outline matches the map's part
+# to 0.1 to 0.3 m, the V-shaped notch in each short end included (6 to 7 m wide, 3.1 to 3.4 m deep). Neither is changed.
+
+["w29623484"]
+why = "The tower counts 60 storeys above the ground, not 63: Wikidata Q798416 (floors above ground, 60) and the building's own outline in OpenStreetMap (w405843558, building:levels=60). The part's 63 would draw 63 rows of panes. Stated as `facade:storeys`, the rows to draw, because a fix that sets `building:levels` restates the building's height, which would keep the City's 3D model off it."
+at = [42.34932, -71.07519]
+set = { "facade:storeys" = "60" }
+
+["w816334373"]
+why = "The glazed lobby at the tower's foot on Clarendon Street: OpenStreetMap says 5 m. In the lidar its roof (a glass and steel lattice in the MassGIS aerial of 2025) is at 6.8 m NAVD88 (1,765 of 2,187 returns between 6.5 and 7.0) and the pavement beside it at 3.16: 3.65 m."
+at = [42.34946, -71.07502]
+set = { height = "3.65" }

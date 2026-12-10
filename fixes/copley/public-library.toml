@@ -1,0 +1,138 @@
+# The Boston Public Library at Copley Square (r63755, mapped in 19 parts: the McKim Building of 1895 on Dartmouth Street and
+# the Johnson Building behind it on Boylston Street). OpenStreetMap gives every part a height of 24 m (18 m for the link
+# between the two buildings) with the note "heights estimated", and rings both buildings with skillion roofs 6 m high.
+# Those tags are removed here so that the parts are drawn from the City of Boston's 3D model of the library
+# (BOS-UKVLD-7CM74-Y9HBL; PDDL; city3d.py), which has the real roofs: the model is not drawn for a part whose roof
+# OpenStreetMap describes.
+#
+# The model was checked against the USGS lidar point cloud of spring 2021 (MA_CentralEastern_2021_B21; USGS 3D Elevation
+# Program) at 88 points over both buildings: half lie within 0.36 m of the lidar and 94% within 1 m. It leaves out the plant
+# on the roofs (up to 3.7 m) and has the step down to the courtyard's low roofs 1 to 2 m off. Levels in the lidar, metres
+# NAVD88: the pavement round the library 2.95 to 3.94 (the terrace before the Dartmouth Street front 3.94, the courtyard's
+# floor 3.90); the McKim Building's eaves 24.3 to 24.4 and its ridges 31.2 to 31.45, the roof rising 0.64 m a metre over 11 to
+# 11.6 m in plan; the Johnson Building's eaves 24.7, its roof rising 0.675 m a metre over 11.2 m in plan to a flat middle at
+# 31.2. The City's terrain mesh, which the model stands on, agrees with the lidar's ground to 0.01 m at 16 open spots.
+#
+# Wall colour: #c2b9a8 is a pale warm stone from the pipeline's stone palette, chosen to stand for both buildings (the City's
+# property assessment says stone). It is not a measured colour: the walls cannot be seen in the aerial photographs. It is
+# stated on every part so that the library is one colour whichever part the model belongs to.
+# Roof colours are the median colour of 2 m discs on each roof in the MassGIS leaf-off aerial photograph of spring 2023 (MassGIS),
+# taken where the roof is in the sun.
+#
+# Not drawn: the terrace and the steps before the Dartmouth Street front, the three doors, the lamps and the two seated
+# figures; the inscriptions; the Johnson Building's own walls (they are drawn as ordinary stone walls with windows).
+
+["w241925800"]
+why = "The McKim Building's east wing, along Dartmouth Street (the front on Copley Square): OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it (see the head of this file); in the lidar its eaves are 24.3 m NAVD88 (20.4 m above the pavement at its foot) and its ridge 31.45, a flat top about 13 m wide. Its street front is drawn as an arcade (`facade:style=arcade`: a plain ground storey with small windows, a belt course, tall round-arched windows between piers, a frieze and a cornice). What kind of front it is: Wikidata Q4948040 (Boston Public Library, McKim Building) gives its style as Renaissance Revival architecture (Q502163), and the arcade is the pipeline's generic front of that kind. The levels fit the lidar: returns against the wall show the base moulding 0.5 to 0.75 m above the pavement, a belt course at 12.25 to 12.5 m NAVD88 (0.41 of the wall's height; the generic shape puts it at 0.39 to 0.42) and the cornice at 24.2 to 24.5. The number of arches is not data: the walls show as a strip of 1 to 2 m at most in the MassGIS aerials of 2019 to 2025, too little to count openings, so there is one arch about every 5.2 m between plain corner piers. Roof colour #8c7c73: its clay tile in the sun, MassGIS 2023."
+at = [42.34956, -71.07752]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "facade:style" = "arcade", "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925812"]
+why = "The McKim Building's north wing, along Boylston Street: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it (see the head of this file); in the lidar its eaves are 24.3 m NAVD88 (20.6 m above the pavement at its foot) and its ridge 31.23. Its street front is drawn as an arcade (`facade:style=arcade`: a plain ground storey with small windows, a belt course, tall round-arched windows between piers, a frieze and a cornice). What kind of front it is: Wikidata Q4948040 (Boston Public Library, McKim Building) gives its style as Renaissance Revival architecture (Q502163), and the arcade is the pipeline's generic front of that kind. The levels fit the lidar: returns against the wall show the base moulding 0.5 to 0.75 m above the pavement, a belt course at 12.25 to 12.5 m NAVD88 (0.41 of the wall's height; the generic shape puts it at 0.39 to 0.42) and the cornice at 24.2 to 24.5. The number of arches is not data: the walls show as a strip of 1 to 2 m at most in the MassGIS aerials of 2019 to 2025, too little to count openings, so there is one arch about every 5.2 m between plain corner piers. Roof colour #8c7c73: its clay tile in the sun, MassGIS 2023."
+at = [42.34971, -71.07791]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "facade:style" = "arcade", "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925805"]
+why = "The McKim Building's south wing, along Blagden Street: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it (see the head of this file); in the lidar its eaves are 24.4 m NAVD88 (20.8 m above the pavement at its foot) and its ridge 31.20. Its street front is drawn as an arcade (`facade:style=arcade`: a plain ground storey with small windows, a belt course, tall round-arched windows between piers, a frieze and a cornice). What kind of front it is: Wikidata Q4948040 (Boston Public Library, McKim Building) gives its style as Renaissance Revival architecture (Q502163), and the arcade is the pipeline's generic front of that kind. The levels fit the lidar: returns against the wall show the base moulding 0.5 to 0.75 m above the pavement, a belt course at 12.25 to 12.5 m NAVD88 (0.41 of the wall's height; the generic shape puts it at 0.39 to 0.42) and the cornice at 24.2 to 24.5. The number of arches is not data: the walls show as a strip of 1 to 2 m at most in the MassGIS aerials of 2019 to 2025, too little to count openings, so there is one arch about every 5.2 m between plain corner piers. Roof colour #8c7c73: its clay tile in the sun, MassGIS 2023."
+at = [42.34921, -71.07766]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "facade:style" = "arcade", "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925824"]
+why = "The McKim Building's west wing, against the Johnson Building: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar its eaves are 24.7 m NAVD88 and its ridge 31.1. Its short returns on Boylston and Blagden Streets carry on the arcade's courses and cornice. Colours as for w241925800."
+at = [42.34930, -71.07816]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "facade:style" = "arcade", "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925809"]
+why = "The flat roofs inside the McKim Building's east wing: OpenStreetMap's estimated 24 m is removed so that the City's 3D model draws them; in the lidar they lie at 27.2 to 29.0 m NAVD88, with a hipped tile pavilion at 28.3. Roof colour #57655f: the dark grey-green membrane in the MassGIS aerial of 2023."
+at = [42.34958, -71.07768]
+unset = ["height", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#57655f" }
+
+["w241925777"]
+why = "The low roof along the north side of the McKim Building's courtyard: OpenStreetMap says 24 m with a skillion roof. In the lidar it is a roof about 2.5 m wide at 11.2 to 11.3 m NAVD88, 7.4 m above the courtyard's floor, and the wall behind it rises to a shoulder at 27.2. The tags are removed so that the City's 3D model, which has both, draws it. Roof colour #8e8f8b: pale grey-green in the sun, MassGIS 2025."
+at = [42.34960, -71.07803]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8e8f8b" }
+
+["w241925782"]
+why = "The low roof along the south side of the McKim Building's courtyard: OpenStreetMap says 24 m with a skillion roof. In the lidar it is a roof about 2.5 m wide at 11.2 to 11.3 m NAVD88, 7.4 m above the courtyard's floor, and the wall behind it rises to a shoulder at 27.2. The tags are removed so that the City's 3D model, which has both, draws it. Roof colour #8e8f8b: pale grey-green in the sun, MassGIS 2025."
+at = [42.34923, -71.07780]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8e8f8b" }
+
+["w241925740"]
+why = "The low roof along the west side of the McKim Building's courtyard: OpenStreetMap says 24 m with a skillion roof. In the lidar it is a roof about 2.5 m wide at 11.2 to 11.3 m NAVD88, 7.4 m above the courtyard's floor, and the wall behind it rises to a shoulder at 27.2. The tags are removed so that the City's 3D model, which has both, draws it. Roof colour #8e8f8b: pale grey-green in the sun, MassGIS 2025."
+at = [42.34929, -71.07807]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8e8f8b" }
+
+["w241925728"]
+why = "A piece of roof on the courtyard side of the McKim Building's east wing: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar the roofs here lie at 27.2 to 29.0 m NAVD88 and vary along the wing. Colours as for w241925800."
+at = [42.34942, -71.07780]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925739"]
+why = "A piece of roof on the courtyard side of the McKim Building's east wing: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar the roofs here lie at 27.2 to 29.0 m NAVD88 and vary along the wing. Colours as for w241925800."
+at = [42.34949, -71.07778]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925759"]
+why = "A piece of roof on the courtyard side of the McKim Building's east wing: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar the roofs here lie at 27.2 to 29.0 m NAVD88 and vary along the wing. Colours as for w241925800."
+at = [42.34959, -71.07779]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925785"]
+why = "A piece of roof on the courtyard side of the McKim Building's east wing: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar the roofs here lie at 27.2 to 29.0 m NAVD88 and vary along the wing. Colours as for w241925800."
+at = [42.34943, -71.07774]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925795"]
+why = "A piece of roof on the courtyard side of the McKim Building's east wing: OpenStreetMap's estimated 24 m and its skillion roof are removed so that the City's 3D model draws it. In the lidar the roofs here lie at 27.2 to 29.0 m NAVD88 and vary along the wing. Colours as for w241925800."
+at = [42.34934, -71.07766]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#8c7c73" }
+
+["w241925748"]
+why = "The link between the McKim and Johnson Buildings: OpenStreetMap's estimated 18 m is removed so that the City's 3D model draws it. In the lidar its roof carries plant at 31.9 m NAVD88 that the model does not have."
+at = [42.34933, -71.07829]
+unset = ["height", "fixme"]
+set = { "building:colour" = "#c2b9a8" }
+
+["w241925767"]
+why = "The Johnson Building's flat middle roof: OpenStreetMap's estimated 24 m is removed so that the City's 3D model draws it. In the lidar it lies at 31.2 m NAVD88 (the model has 30.7), with a skylight array about 14 m square and plant at 33.0 and 34.9 that the model does not have. Roof colour #e3e4df: its white membrane in the MassGIS aerial of 2023."
+at = [42.34919, -71.07873]
+unset = ["height", "fixme"]
+set = { "building:colour" = "#c2b9a8", "roof:colour" = "#e3e4df" }
+
+["w241925731"]
+why = "The sloping edge of the Johnson Building's roof on its north (Boylston Street) side: OpenStreetMap says 24 m with a skillion roof of 6 m. In the lidar the walls end at 24.7 m NAVD88 (21.1 to 21.5 m above the pavement) and the roof rises 6.5 m over 11.2 m in plan to the flat middle at 31.2. The tags are removed so that the City's 3D model draws it; the map's grey roof colour stays (the slope is #858a84 in the sun in the MassGIS aerial of 2021)."
+at = [42.34944, -71.07891]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8" }
+
+["w241925754"]
+why = "The sloping edge of the Johnson Building's roof on its west (Exeter Street) side: OpenStreetMap says 24 m with a skillion roof of 6 m. In the lidar the walls end at 24.7 m NAVD88 (21.1 to 21.5 m above the pavement) and the roof rises 6.5 m over 11.2 m in plan to the flat middle at 31.2. The tags are removed so that the City's 3D model draws it; the map's grey roof colour stays (the slope is #858a84 in the sun in the MassGIS aerial of 2021)."
+at = [42.34903, -71.07903]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8" }
+
+["w241925789"]
+why = "The sloping edge of the Johnson Building's roof on its south (Blagden Street) side: OpenStreetMap says 24 m with a skillion roof of 6 m. In the lidar the walls end at 24.7 m NAVD88 (21.1 to 21.5 m above the pavement) and the roof rises 6.5 m over 11.2 m in plan to the flat middle at 31.2. The tags are removed so that the City's 3D model draws it; the map's grey roof colour stays (the slope is #858a84 in the sun in the MassGIS aerial of 2021)."
+at = [42.34895, -71.07856]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8" }
+
+["w241925820"]
+why = "The sloping edge of the Johnson Building's roof on its east side: OpenStreetMap says 24 m with a skillion roof of 6 m. In the lidar the walls end at 24.7 m NAVD88 (21.1 to 21.5 m above the pavement) and the roof rises 6.5 m over 11.2 m in plan to the flat middle at 31.2. The tags are removed so that the City's 3D model draws it; the map's grey roof colour stays (the slope is #858a84 in the sun in the MassGIS aerial of 2021)."
+at = [42.34927, -71.07838]
+unset = ["height", "roof:shape", "roof:height", "roof:direction", "fixme"]
+set = { "building:colour" = "#c2b9a8" }
+

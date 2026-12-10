@@ -289,6 +289,147 @@ recognises them at eye level.
     round with a bay, and its towers are plain shafts with no finial; the railway bridge has no lattice girders;
     the other 19 bridges stand at a guessed height (2% of their length, at most 2 m); and bridges over roads and
     railways, with the roads and paths that pass under a bridge on its bank, are still on the ground.
+- **Copley Square: the Public Library and the Hancock tower (seventh round, 8 December 2026).**
+  - 200 Clarendon is mirror glass (`building:material=mirror` in the map, `features.facade_style`, `fMirror` in
+    `web/src/facade.ts`): one tall pane to a storey between thin dark gaskets, showing the sky at the height the
+    sight line is mirrored to, the town in its lowest storeys and from above, and each pane a slightly different
+    piece of sky. It was a pale stone house 241 m tall with sash windows: the map counts 63 storeys, one more than a
+    wall's UVs can carry, so the wall said nothing about its height and the colour rule took it for a low building.
+    It counts 60 now (Wikidata, and the map's own outline). In the USGS lidar its roof is 239.9 m above the pavement
+    and its outline, notches included, is the map's to 0.3 m; neither needed changing.
+  - The Boston Public Library is drawn from the City's 3D model, which the map's 19 parts kept off it: each was
+    given an estimated 24 m and a skillion roof (`fixes/copley/public-library.toml`). Against the lidar at 88 points
+    the model is right to 0.36 m at the median. So the McKim Building has its hipped tile roofs round the
+    courtyard, the courtyard itself with its low roofs, and eaves at 21 m where the walls stood 24 m under 6 m of
+    roof; the Johnson Building has its bays, its sloping roof edge and its white flat roof. Roof colours are from
+    the MassGIS aerial of 2023.
+  - The McKim Building's three street fronts are an arcade (`facade:style=arcade`, `fArcade`): a base course, a
+    plain ground storey with small windows, a belt course, a row of tall round-arched windows with a panel under
+    each and a roundel over every pier, a frieze, a cornice and a line of copper cresting, between plain corner
+    piers. What kind of front it is comes from Wikidata (Renaissance Revival); the base, the belt course and the
+    cornice lie where the lidar's returns against the wall put them.
+  - Still open: the number of arches is not data (12 to a front, one about every 5.2 m: they cannot be counted from
+    the air, and a count seen on site would go in `facade:bay`); the wall colour of both buildings is a stone from
+    the palette, not a measured one; the terrace, steps, doors, lamps and seated figures before the Dartmouth
+    Street front are not drawn, nor the inscriptions; the courtyard's walls and the Johnson Building's are ordinary
+    stone walls with sash windows; the plant on the roofs is missing, as it is from the model. The tower mirrors a
+    sky and a town of one colour each, not the buildings round it, and its lower block is drawn as the map has it.
+- **The far view from whichever side it is seen (8 December 2026).** The far copy and the full tiles were photographed
+  from the same nine places, on the ground and in the air. Two things made the far copy look like another town:
+  - *Tops.* Every building was a box with a flat top, so a spire, a dome, a pyramid or a tower on a podium changed shape
+    where its full tile took over. A building that stands out now keeps its real shape in the far copy (`lod.stands_out`:
+    drawn from the City's model or with a pitched roof, its top 30 m or more up and 4 m or more above its eaves, or a
+    tower of 60 m): 1,406 buildings, face for face. The far files grew from 20 to 30 MB. From across the Charles the skyline
+    of the far copy and of the full tiles are now hard to tell apart.
+  - *Glass.* The far copy painted the sky a window reflects onto the wall as colour, so it went dark with the wall on
+    the side the sun was not on: glass towers stood navy from the north and medium blue once their tile loaded, and
+    200 Clarendon slate grey. A far wall's colour now says how much of it is sky (its alpha), and the viewer sends that
+    part out as light for the direction the wall is seen from (`farWalls`), with the numbers of the facade shader.
+  - Also: an arcade (the Public Library) faded to the tint of ribbon windows at a distance, because its wall counts
+    arches where others count storeys; it fades to cut stone now, in the shader and in the far copy.
+  - Not done: buildings under 30 m keep flat tops, which shows from the air. Nothing was stored per direction: the far
+    copy is solid geometry, right from every side as far as it goes, and what depended on the side it was seen from
+    was its shading. (The trees were still eight-triangle double pyramids: next entry.)
+- **Far trees turned to the viewer (9 December 2026).** A far tree was a double pyramid of eight triangles, a diamond
+  from the side and a square from above, and only trees with a crown of 6 m had one: until its full tiles arrived, a
+  park was a field of green spikes. A far tree is now a card of two triangles in a mesh of its own (`lod_trees`), and
+  the viewer turns each card to face the camera and draws the crown on it (`web/src/crowns.ts`): the outline of an
+  ellipsoid as wide as the crown and as tall as its foliage, which is an ellipse from the side and a disc from above,
+  with a lumpy edge that changes as one goes round the tree, shaded as a ball and painted by the full tree's own
+  rule (shade below, sunlit on top). A conifer is a cone on a round foot. It is the one thing in the far copy whose
+  shape is worked out for where the viewer stands.
+  - The first crowns were too fat beside the full trees. Measured on 700 full trees of `boston`, the foliage reaches
+    0.93 of the crown's width and covers 0.77 of the ellipse that wide and that tall, from the side and from above; the
+    drawn crown is fitted to both. A far tree also keeps the tint of its own full tree now.
+  - At two triangles a tree, every tree with a crown of 3 m or more has a card: 30,375 of the 36,162 trees of `boston`,
+    where 19,863 had a pyramid. The far copy went from 1,187,058 to 1,092,388 triangles and from 30.3 to 31.1 MB.
+  - Not done: a far tree has no trunk, so from close by (at the start, before the full tiles arrive) a crown hangs in
+    the air; a weeping tree is a round crown like any other; the cards cast no shadow, as nothing in the far copy
+    does, so a far park is lighter than the same park in full detail.
+- **Less flicker: depth to spare, 8 samples a pixel, a steady shadow box (9 December 2026).** Things flickered as they
+  came into view. Measured, not guessed: the camera was moved 3 mm a frame for 16 frames at seven views, and the pixels
+  whose brightness went up and came down again by more than 8% were counted. Over the seven views 2,035 did; 158 do now.
+  - *Depth.* The viewer drew into the canvas's own depth buffer, 24 bits of fixed point, with the near plane at 20 cm:
+    that cannot tell two surfaces 40 cm apart from each other at 1.2 km. Each frame is now drawn into a picture with a
+    reversed 32-bit floating-point depth buffer and copied to the canvas (`web/src/depth.ts`). Tried with pairs of
+    squares in the sky, 30 cm apart: the old buffer mixed them from 1.2 km out, the new one keeps squares 3 cm apart in
+    order at 9 km. The near plane no longer has to move out as the camera climbs. The picture is tone-mapped and
+    in sRGB like the canvas, so nothing else about the image changed (the mean colour of eight test pictures is the
+    same to a tenth of a level).
+  - *Samples.* Most of what still flickered was not depth: lamp posts, railings, signal poles, road paint and tree
+    limbs, all thinner than a pixel from 100 m away, covered now one sample of their pixel and now two out of four. The
+    picture has 8 samples a pixel (4 where it has more than 4.2 million pixels). On five views that took the count from
+    about 250 a view to about 20.
+  - *Shadows.* The box the sun's shadows are drawn in follows the walker in steps. It now moves by whole texels of the
+    shadow map: moved by a fraction of one, every shadow edge was cut along other texels and all the shadows twitched
+    at once (seen from the air, 1,111 pixels changed on one step; 2 do now).
+  - *A building drawn twice.* The finer buffer showed up a wall that flickered as a whole: 500 Kendall Street is mapped
+    as a relation and again as that relation's own outline, so it was built twice, in the same walls. Seven buildings
+    of `boston` are mapped so; each is now drawn once (`features._drop_doubled_outlines`).
+  - Already in place, and checked: a full tile and its far cell change places in one step, never both and never
+    neither; a tile is dropped 400 m further out than it is loaded, so it does not come and go at the edge; the facade
+    and water shaders fade their detail by its size on screen.
+  - *Buildings mapped through each other.* The finer buffer also showed up every place where two buildings are
+    drawn in one plane. Counted in the finished tiles (triangles of different buildings within 3 cm and half a degree
+    of one plane, facing the same way, overlapping): 97 pairs of buildings shared 26,086 m² of wall and roof. Most are
+    parts of one building mapped through each other (the Koch Institute's, 100 Memorial Drive's, the Prudential
+    Tower's two roofs at one height); the rest are the City's model of one building reaching over its neighbour,
+    a block mapped on the roof of a model that has the same walls, and Fenway Park's right-field corner, mapped as a
+    building and again as the seats on its roof. `overlaps.py` settles them in the pipeline. A block that stands
+    partly inside a taller block keeps only what the taller one does not fill (51 pairs and 7,423 m² were left after
+    that). Then, in each finished tile, what lies in one plane with a surface of a building later in the data is cut
+    out, the neighbouring tiles' buildings included: no pair is left. The later building keeps the surface, which is
+    what was seen before the depth buffer could tell the two apart, so the model looks as it did and holds still. Round
+    Kendall Square, built both ways and measured as above at twelve views: 5,009 pixels flickered, 124 do now (100
+    Memorial Drive alone: 4,360 to 31). The seven views above went from 158 to 73. The build takes no longer.
+  - *Paper walls on stepped roofs.* The City's survey and the map's outline never agree exactly, and what the
+    survey's parts leave uncovered of a footprint has the building's own height. So a strip of that height, a hair or
+    a metre wide, ran between a low wing and the outline's edge and stood up round the wing as a wall as tall as the
+    building with nothing behind it: 203 of the 435 buildings whose roof steps had one, 20,400 m² of wall. `tiers.py`
+    now cuts the footprint on a grid of a millimetre, and a strip of one roof under 40 cm wide (or uncovered ground
+    under 1.5 m wide) that runs along another roof is shared out between the roofs it lies along, the lowest first.
+    Ten buildings keep a piece under 1.6 m long, 35 m² together. 25 more buildings step (460): cut exactly, their
+    faces did not cover their footprint and they stayed one block. 54 buildings are drawn as stepped roofs up close
+    (21 had a paper wall; one keeps 3 m²); about 400 are drawn from the City's 3D model there and use their steps
+    only in the far copy, which loses its paper-thin blocks the same way. No two surfaces share a plane afterwards
+    either.
+  - *Walls of the City's models out of place.* The reader (`city3d.faces`) joins the triangles of a model that lie
+    in one plane into flat faces. It told planes apart by their distance from the world's origin, each taken along
+    the triangle's own normal and rounded to 10 cm: a tenth of a degree between two normals is 3 m at 1.7 km. So
+    triangles of one wall fell into different faces, and triangles of walls metres apart into one face, which was
+    then flattened to their mean. Measured against the City's own triangles in all 7,813 models of `boston`:
+    181,800 m² of wall stood more than 25 cm from where the City drew it (866 models), 105,600 m² more than a metre
+    (468 models; worst the Prudential complex, where half of the north wall of Avalon Exeter stood 5.4 m behind the
+    other half and the street showed through the gap), and 2,300 m² of roof lay more than 25 cm too high or too low.
+    A triangle is now in a face's plane when its normal is within 1° of the normal of the face's largest triangle and
+    its corners are within 10 cm of that plane, measured at the plane. No wall stands more than 25 cm from the City's
+    now, and 2 m² of roof does. One wall is one face more often (505,000 faces, from 630,000), so its windows are
+    counted over the whole wall: facades that broke along a diagonal, or were stone at one end and glass at the
+    other (the New Balance headquarters), are whole. Four models turned out to be plain blocks, which the outline
+    draws, and two more are drawn; 7,255 buildings are drawn from a model. The build takes no longer.
+  - *Frames per second, and one performance setting.* The footer shows the frames per second (its tooltip: the
+    frame's time, the slowest frame, triangles, draws, the picture's size and samples). A menu beside the Walk button
+    sets how much is drawn (`web/src/quality.ts`): Best picture (the viewer as it was), Balanced
+    (at most 1.5 device pixels a CSS pixel, 4 samples, a 2048 shadow map, full tiles to 1 km) and Fastest (1 device
+    pixel, 2 samples, no shadows, full tiles to 800 m). The default is Automatic: every visit starts at Best, goes
+    to Balanced while the frame rate over three seconds stays under 40 a second and from there to Fastest under 28,
+    and takes a step back that did not bring 15% more frames (then nothing is tried for a minute, two, four). It
+    does not step up again by itself, so a slow half minute costs the rest of the visit its best picture: under
+    the screen's own limit the frame rate cannot say whether a better picture would still be smooth. Tried only
+    with made-up frame rates, on a machine that never drops a frame. The choice is kept for the next visit;
+    `?quality=fast` in the address sets it for one. At every level the shadow map is now drawn only when the
+    shadow box has moved or a tile has come or gone, not every frame: it was a second drawing of everything that
+    casts a shadow, 2.2 of the 3.0 million triangles of a frame from the air over Back Bay. Measured on one fast
+    graphics card (an RTX 4070, a picture of 1024 x 768), the card's time for a frame: from the air 5.0 ms before, now 3.6 ms at Best, 2.2 ms
+    at Balanced and 1.8 ms at Fastest; in Boylston Street 4.1 ms before, now 3.7, 3.4 and 3.1 ms. Not measured on
+    a slow machine or a large screen, where the pixels and samples a level saves count for more. Capture mode
+    always draws at Best, and its pictures are the same pixel for pixel as before.
+  - Not done. The far copy is not settled in the same way beyond its blocks (a model that keeps its shape there can
+    still share a wall with a block). A full tile replaces its far cell at once at
+    1.2 km, with no fade between the two. Shadows end at the edge of their box (280 m from a walker, 900 m from the
+    air) with no fade, and are coarser above 60 m. What is thinner than a pixel still shimmers a little: 8 samples
+    halve it, and only smoothing over several frames would end it. `?depth=plain` and `?samples=4` show the viewer as
+    it was, for comparing.
 
 ### Still to do
 

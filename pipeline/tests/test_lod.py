@@ -2,6 +2,7 @@
 
 import json
 import struct
+import zlib
 
 import numpy as np
 import pytest
@@ -9,8 +10,9 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from boston_pipeline import lod, tiles, world
+from boston_pipeline.city3d import Shell
 from boston_pipeline.features import Area, Building, Point, RoofTags, Scene, Way
-from boston_pipeline.mesh import MeshBuilder
+from boston_pipeline.mesh import MAX_STOREYS, STYLE_ARCADE, STYLE_MIRROR, MeshBuilder, colour_bytes, srgb_to_linear
 from boston_pipeline.trees import describe
 
 SIZE = world.TILE_SIZE
@@ -99,27 +101,28 @@ def test_cells_are_nodes_of_their_super_tile_file_and_the_tileset_lists_them(tmp
     document, _ = read_glb(tmp_path / "lod1" / "-1_-1.glb")
     assert cell_nodes(document)["cell_-1_-1"]["translation"] == [3 * SIZE, 0, -3 * SIZE]  # tile -1 is the fourth of the block -4..-1
     # The layers are the cell's children, and the full tiles are untouched by all this.
-    assert {document["nodes"][i]["name"] for i in cell_nodes(document)["cell_-1_-1"]["children"]} <= {"lod_land", "lod_water"}
+    assert {document["nodes"][i]["name"] for i in cell_nodes(document)["cell_-1_-1"]["children"]} <= {"lod_land", "lod_water", "lod_trees"}
     assert (tmp_path / "tiles" / "0_0.glb").exists()
 
 
 def test_a_cell_with_nothing_in_it_writes_no_node(tmp_path, monkeypatch):
     real = lod.build_cell
-    monkeypatch.setattr(lod, "build_cell", lambda ctx, tx, ty: [] if (tx, ty) == (1, 0) else real(ctx, tx, ty))
+    monkeypatch.setattr(lod, "build_cell", lambda ctx, tx, ty, *more: [] if (tx, ty) == (1, 0) else real(ctx, tx, ty, *more))
     ctx = tiles.prepare(Scene(), [(0, 0), (1, 0), (8, 8)])
     info = lod.build(ctx, [(0, 0), (1, 0), (8, 8)], tmp_path)
     listed = {tuple(entry["super"]): entry["cells"] for entry in info["extras"]["levels"][0]["tiles"]}
     assert listed == {(0, 0): [[0, 0]], (2, 2): [[8, 8]]}
     assert set(cell_nodes(read_glb(tmp_path / "lod1" / "0_0.glb")[0])) == {"cell_0_0"}
 
-    monkeypatch.setattr(lod, "build_cell", lambda ctx, tx, ty: [])
+    monkeypatch.setattr(lod, "build_cell", lambda ctx, tx, ty, *more: [])
     empty = lod.build(ctx, [(0, 0)], tmp_path)
     assert empty["extras"]["levels"][0]["tiles"] == [] and not list((tmp_path / "lod1").iterdir())
 
     builder = MeshBuilder("lod_land", colours=True)
     lod.add_buildings(builder, [], np.zeros(2))
-    lod.add_trees(builder, [], np.zeros(2))
     assert builder.empty
+    trees = MeshBuilder("lod_trees", uvs=True, colours=True)
+    assert lod.add_trees(trees, [], np.zeros(2)) == 0 and trees.empty
 
 
 def test_output_is_deterministic(tmp_path):
@@ -199,16 +202,120 @@ def test_a_building_hidden_under_another_is_dropped_but_a_floating_part_is_not()
     assert len(lod_walls([short, floating]).finish().indices) > len(lod_walls([short]).finish().indices)
 
 
+def box_shell(*boxes):
+    """A model of boxes, (x0, y0, x1, y1, z0, z1) each, as city3d places one: four walls from z0 to z1 and a roof at z1, metres
+    above the ground. Each wall and each roof is one face."""
+    triangles, face, wall = [], [], []
+    for x0, y0, x1, y1, z0, z1 in boxes:
+        ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        for k in range(4):
+            (ax, ay), (bx, by) = ring[k], ring[(k + 1) % 4]
+            triangles += [[(ax, ay, z0), (bx, by, z0), (bx, by, z1)], [(ax, ay, z0), (bx, by, z1), (ax, ay, z1)]]
+            face += [len(wall)] * 2
+            wall.append(True)
+        triangles += [[(x0, y0, z1), (x1, y0, z1), (x1, y1, z1)], [(x0, y0, z1), (x1, y1, z1), (x0, y1, z1)]]
+        face += [len(wall)] * 2
+        wall.append(False)
+    return Shell("BOS-TEST", np.array(triangles, dtype=np.float32), np.array(face), np.array(wall))
+
+
+def test_a_building_that_stands_out_keeps_the_shape_of_its_model():
+    glass = "#6f8796"
+    podium_and_tower = box_shell((0, 0, 30, 30, 0, 10), (10, 10, 20, 20, 10, 70))
+    tower = building("w1", box(0, 0, 30, 30), 70.0, wall=glass, shells=(podium_and_tower,))
+    eaves, top, plan = lod.stands_out(tower)
+    assert (eaves, top, plan) == (pytest.approx(10.0), pytest.approx(70.0), None)
+    mesh = lod_walls([tower]).finish()
+    assert len(mesh.indices) // 3 == 20  # every face of the model: eight walls and two roofs
+    heights = mesh.positions[:, 1]
+    assert set(np.round(heights).tolist()) == {0.0, 10.0, 70.0}  # the podium's roof is there, not one box 70 m tall
+    # Each wall face is the colour its own facade fades to: the tower's 60 m are a curtain wall, the podium's 10 m are not.
+    curtain, stone = lod.far_wall_colour(glass, 17), lod.far_wall_colour(glass, 3)
+    assert (mesh.colours[heights < 0.01] == stone).all()  # the foot of the podium's walls
+    assert {tuple(c) for c in mesh.colours.tolist()} == {tuple(curtain.tolist()), tuple(stone.tolist()), tuple(colour_bytes("#5a5a5c").tolist())}
+    assert (curtain != stone).any()
+    # A building the same model covers is not drawn a second time as a box.
+    under = building("w2", box(30, 0, 40, 30), 12.0, absorbed_by="w1")
+    assert len(lod_walls([tower, under]).finish().indices) == len(mesh.indices)
+    assert len(lod_walls([under]).finish().indices) > 0  # ... but it is where that model is not
+    # A model that is one box under one roof says nothing a box does not: it stays the simplified outline.
+    plain = building("w3", box(0, 0, 30, 30), 40.0, shells=(box_shell((0, 0, 30, 30, 0, 40)),))
+    assert lod.stands_out(plain) is None and len(lod_walls([plain]).finish().indices) // 3 == 10
+    # ... unless it is a tower: then every setback and notch of it shows.
+    assert lod.stands_out(building("w4", box(0, 0, 30, 30), 80.0, shells=(box_shell((0, 0, 30, 30, 0, 80)),))) is not None
+    # What the model leaves of the outline is a block, as in the full tiles.
+    winged = building("w5", box(0, 0, 50, 30), 70.0, shells=(podium_and_tower,), remainder=box(30, 0, 50, 30))
+    assert len(lod_walls([winged]).finish().indices) // 3 == 20 + 10
+
+
+def test_a_spire_keeps_its_point_and_a_house_its_flat_top():
+    spire = building("w1", box(0, 0, 8, 8), 45.0, roof=RoofTags("pyramidal", height=20.0))
+    eaves, top, plan = lod.stands_out(spire)
+    assert top == pytest.approx(45.0) and top - eaves >= 4.0 and plan is not None
+    heights = lod_walls([spire]).finish().positions[:, 1]
+    assert heights.max() == pytest.approx(45.0) and (np.abs(heights - eaves) < 0.01).any()  # walls to the eaves, the roof to its point
+    house = building("w2", box(0, 0, 8, 14), 12.0, roof=RoofTags("gabled", height=4.0))
+    assert lod.stands_out(house) is None  # under 30 m: flat at its eaves and two fifths of the rise, as before
+    assert lod_walls([house]).finish().positions[:, 1].max() == pytest.approx(8.0 + 0.4 * 4.0)
+    low_pitch = building("w3", box(0, 0, 20, 30), 36.0, roof=RoofTags("hipped", height=2.0))
+    assert lod.stands_out(low_pitch) is None  # tall enough, but its roof rises too little to be seen from afar
+
+
+def test_an_arcade_fades_to_cut_stone_however_many_arches_it_counts():
+    stone = "#c2b9a8"
+    assert (lod.far_wall_colour(stone, 13, STYLE_ARCADE) == lod.far_wall_colour(stone, 3)).all()
+    assert (lod.far_wall_colour(stone, 13) != lod.far_wall_colour(stone, 3)).any()  # thirteen storeys would be ribbon windows
+
+
 def test_walls_are_the_colour_the_facade_shader_fades_to():
     brick = lod.far_wall_colour("#8a4b3c", 3)
-    assert brick[3] == 255 and brick[0] > brick[1] > brick[2]  # still reddish
+    assert brick[0] > brick[1] > brick[2]  # still reddish
     glass_hex = "#6f8796"
     glass = lod.far_wall_colour(glass_hex, 20)  # cool and tall: a curtain wall
     stone = lod.far_wall_colour(glass_hex, 3)  # the same colour on a low building is stone
     assert int(glass[:3].sum()) < int(stone[:3].sum())
     assert glass[2] > glass[0]  # glass stays blue
     # The shader reads a wall of more than 62 storeys as of unknown height, which is never glass.
-    assert (lod.far_wall_colour(glass_hex, 70) == lod.far_wall_colour(glass_hex, 0)).all()
+    assert (lod.far_wall_colour(glass_hex, MAX_STOREYS + 8) == lod.far_wall_colour(glass_hex, 0)).all()
+
+
+def test_a_far_wall_says_how_much_of_its_colour_is_the_sky_in_its_glass():
+    # The alpha is the wall's own share of the colour; the viewer sends the rest out as light (facade.ts farWalls), so the
+    # glass of a far tower is as bright on its shaded side as the glass of a near one.
+    brick = lod.far_wall_colour("#8a4b3c", 3)
+    stone = lod.far_wall_colour("#b8b2a4", 4)
+    ribbon = lod.far_wall_colour("#b8b2a4", 20)
+    glass = lod.far_wall_colour("#6f8796", 20)
+    mirror = lod.far_wall_colour("#ccffff", 60, STYLE_MIRROR)
+    assert 240 <= brick[3] < 255 and 240 <= stone[3] < 255  # a few small windows: nearly all wall
+    assert glass[3] < ribbon[3] < stone[3]
+    assert 0.3 * 255 < glass[3] < 0.75 * 255  # about half a curtain wall's colour is sky
+    assert mirror[3] < 0.12 * 255 < glass[3]  # under 0.12 the viewer takes a wall for mirror glass
+    # The split is of the very numbers the facade shader uses: wall and window in their shares, and the sky at 0.05 above the horizon.
+    base = np.array(srgb_to_linear("#6f8796"))
+    dark = 0.72 * 0.85
+    wall = base * 0.42 * (1 - dark) + 0.03 * dark
+    sky = lod.SKY_FAR * 0.24 * dark * (0.3 + 0.7 * base / base.mean())
+    assert np.abs(glass[:3] - np.round((wall + sky) * 255)).max() <= 1
+    assert abs(int(glass[3]) - round(255 * wall.sum() / (wall + sky).sum())) <= 1
+    # Everything that is not a wall is all its own colour.
+    assert colour_bytes("#6f8796")[3] == 255
+
+
+def test_a_wall_of_mirror_glass_is_the_sky_it_shows_from_far_away():
+    pale = "#ccffff"  # the colour the map gives 200 Clarendon
+    mirror = lod.far_wall_colour(pale, 60, STYLE_MIRROR)
+    stone = lod.far_wall_colour(pale, 3)
+    glass = lod.far_wall_colour("#6f8796", 60)  # a curtain wall: dark glass behind its reflection
+    assert int(glass[:3].sum()) < int(mirror[:3].sum()) < int(stone[:3].sum())  # the sky: paler than dark glass, not a pale wall
+    assert mirror[2] > mirror[1] > mirror[0]  # blue, and tinted as the wall is (least red)
+    # Mirror at any height, counted or not: the storeys change nothing (a tower of more than 62 carries no count).
+    assert (mirror == lod.far_wall_colour(pale, 3, STYLE_MIRROR)).all() and (mirror == lod.far_wall_colour(pale, 70, STYLE_MIRROR)).all()
+    # The numbers of web/src/facade.ts (fMirrorSky, and the far branch of the wall colour), which this must stay in step with.
+    base = np.array(srgb_to_linear(pale))
+    tint = 0.75 + 0.25 * base / base.mean()
+    expected = base * 0.02 + np.array([0.444, 0.562, 0.718]) * 0.58 * tint * 0.94  # the sky just above the horizon, and a reflectance between 0.55 and 0.92
+    assert np.abs(mirror[:3] - np.round(expected * 255)).max() <= 1
 
 
 def test_flat_surfaces_cover_the_tile_without_overlapping(tmp_path):
@@ -310,27 +417,55 @@ def test_a_polygon_the_ear_clipper_gets_wrong_is_triangulated_again(monkeypatch)
     assert (mesh.positions[:, 1] == 3.0).all() and len(mesh.indices) // 3 >= 2
 
 
-def test_trees_are_crowns_of_at_most_eight_triangles_and_small_ones_are_left_out():
+def cards(trees):
+    builder = MeshBuilder("lod_trees", uvs=True, colours=True)
+    return lod.add_trees(builder, trees, np.zeros(2)), builder
+
+
+def test_a_tree_is_a_card_that_says_where_its_crown_is_and_small_ones_are_left_out():
     big = Point("n1", 50.0, 60.0, tags={"natural": "tree", "genus": "Quercus", "height": "20", "diameter_crown": "14"})
-    small = Point("n2", 80.0, 60.0, tags={"natural": "tree", "height": "5", "diameter_crown": "3"})
+    small = Point("n2", 80.0, 60.0, tags={"natural": "tree", "height": "4", "diameter_crown": "2"})
     fir = Point("n3", 110.0, 60.0, tags={"natural": "tree", "leaf_type": "needleleaved", "height": "18", "diameter_crown": "7"})
     assert describe(big.tags).crown_width >= lod.TREE_MIN_CROWN > describe(small.tags).crown_width
-    for tree, most in ((big, 8), (fir, 6)):
-        builder = MeshBuilder("lod_land", colours=True)
-        assert lod.add_trees(builder, [tree], np.zeros(2)) == 1
+    for tree, shape_alpha in ((big, lod.CROWN_ROUND), (fir, lod.CROWN_CONE)):
+        count, builder = cards([tree])
         mesh = builder.finish()
-        assert 4 <= len(mesh.indices) // 3 <= most
-        shape = describe(tree.tags)
-        assert mesh.positions[:, 1].max() == pytest.approx(shape.height, abs=0.01)  # glTF y is up
-        spread = np.ptp(mesh.positions[:, [0, 2]], axis=0)
-        assert spread.max() <= shape.crown_width * lod.CROWN_RADIUS + 0.01
-    builder = MeshBuilder("lod_land", colours=True)
-    assert lod.add_trees(builder, [small], np.zeros(2)) == 0 and builder.empty
-    # Counter-clockwise from outside: every face's normal points away from the crown's middle.
-    builder = MeshBuilder("lod_land", colours=True)
-    lod.add_trees(builder, [big], np.zeros(2))
-    mesh = builder.finish()
-    corners = mesh.positions[mesh.indices.reshape(-1, 3)]
-    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    middle = corners.mean(axis=1) - mesh.positions.mean(axis=0)
-    assert (np.einsum("ij,ij->i", normal, middle) > 0).all()
+        assert count == 1 and len(mesh.positions) == 4 and len(mesh.indices) == 6  # two triangles
+        shape = describe(tree.tags, zlib.crc32(tree.id.encode()))
+        base = min(shape.crown_base, shape.height * 0.8)
+        # glTF axes: x east, y up, z south. The card stands east and up, from the lowest foliage to the top, as wide as the crown.
+        assert mesh.positions[:, 1].max() == pytest.approx(shape.height, abs=0.01)
+        assert mesh.positions[:, 1].min() == pytest.approx(base, abs=0.01)
+        assert np.ptp(mesh.positions[:, 0]) == pytest.approx(shape.crown_width, abs=0.01)
+        assert mesh.positions[:, 2] == pytest.approx(-tree.y)
+        # A corner less its texture coordinates (metres east, metres up) is the middle of the crown: what the viewer turns the card about.
+        middle = mesh.positions - np.column_stack([mesh.uvs, np.zeros(4)])
+        assert middle == pytest.approx(np.tile([tree.x, (shape.height + base) / 2, -tree.y], (4, 1)), abs=0.01)
+        assert {tuple(row) for row in np.sign(mesh.uvs)} == {(-1, -1), (1, -1), (1, 1), (-1, 1)}
+        # One colour for the whole card, and its alpha says which shape the viewer draws on it.
+        assert len(np.unique(mesh.colours, axis=0)) == 1 and mesh.colours[0, 3] == shape_alpha
+        assert mesh.colours[0, 1] > mesh.colours[0, 0] and mesh.colours[0, 1] > mesh.colours[0, 2]  # green
+        # It faces south, counter-clockwise from there, so a client that leaves it where it is still sees it.
+        corners = mesh.positions[mesh.indices.reshape(-1, 3)]
+        normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        assert (normal[:, 2] > 0).all() and normal[:, :2] == pytest.approx(0.0, abs=1e-3)
+    count, builder = cards([small])
+    assert count == 0 and builder.empty
+
+
+def test_a_cell_keeps_its_trees_in_a_mesh_of_their_own(tmp_path):
+    scene = Scene()
+    scene.buildings.append(building("w1", box(40, 40, 70, 90), 22.0))
+    scene.trees.append(Point("n6", 200.0, 200.0, tags={"natural": "tree", "genus": "Quercus", "height": "18", "diameter_crown": "14"}))
+    scene.trees.append(Point("n7", 220.0, 200.0, tags={"natural": "tree", "genus": "Acer", "height": "12", "diameter_crown": "8"}))
+    ctx = tiles.prepare(scene, [(0, 0)])
+    layers = {mesh.name: mesh for mesh, _ in lod.build_cell(ctx, 0, 0)}
+    assert set(layers) == {"lod_land", "lod_trees"}
+    assert layers["lod_land"].uvs is None  # the land pays nothing for the trees' texture coordinates
+    assert len(layers["lod_trees"].positions) == 8 and len(layers["lod_trees"].indices) == 12 and layers["lod_trees"].uvs.shape == (8, 2)
+    # Written and read back: the cell's node has the trees as a child, with texture coordinates and colours.
+    lod.build(ctx, [(0, 0)], tmp_path)
+    document, _ = read_glb(tmp_path / "lod1" / "0_0.glb")
+    meshes = {document["nodes"][i]["name"]: document["meshes"][document["nodes"][i]["mesh"]] for i in cell_nodes(document)["cell_0_0"]["children"]}
+    assert set(meshes["lod_trees"]["primitives"][0]["attributes"]) == {"POSITION", "TEXCOORD_0", "COLOR_0"}
+    assert set(meshes["lod_land"]["primitives"][0]["attributes"]) == {"POSITION", "COLOR_0"}

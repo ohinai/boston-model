@@ -20,10 +20,12 @@ import {
 } from 'three';
 import { runCapture } from './capture';
 import { City } from './city';
+import { Frame, deepDepthAvailable, rendererOptions } from './depth';
 import { Geo } from './geo';
 import { Notepad } from './notepad';
 import { type NoteContext, buildCommit, siteUrl } from './notes';
 import { Input, Player, isTyping } from './player';
+import { AUTO, type Choice, FrameRate, Governor, LEVELS, type Level, chosen, remember } from './quality';
 import { tickWater } from './water';
 
 const HORIZON = new Color('#c5d6e4');
@@ -38,12 +40,28 @@ function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
 }
 
+// Capture mode (?capture=<url>) fixes the picture size itself, and takes its pictures at the best setting whatever a visitor chose.
+const captureUrl = new URLSearchParams(window.location.search).get('capture');
+// How much is drawn, as one setting (quality.ts): the picture's pixels and samples, the sun's shadows, how far the full tiles reach.
+// The visitor's choice is a level, or `auto`: then a governor finds the level from the frame rate, starting at the best picture.
+let choice: Choice = captureUrl ? 'best' : chosen();
+let governor = choice === 'auto' ? new Governor() : undefined;
+let level: Level = choice === 'auto' ? 'best' : choice;
+
 const canvas = element<HTMLCanvasElement>('view');
-const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// The scene is drawn with a reversed floating-point depth buffer where the browser can (depth.ts): `frame` draws it.
+const deep = deepDepthAvailable();
+const renderer = new WebGLRenderer({ canvas, ...rendererOptions(deep), powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LEVELS[level].pixelRatio));
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true;
+// The sun stands still and nothing that casts a shadow moves, so the shadow map is not drawn again every frame: only when
+// the shadow box has moved, a tile has come or gone, or the setting has changed (`updateShadows`). It is a second drawing
+// of every caster in the box: from the air over Back Bay, 2.2 of the 3.0 million triangles of a frame.
+renderer.shadowMap.autoUpdate = false;
+const frame = new Frame(renderer, deep);
+frame.setSamples(LEVELS[level].samples);
 
 const scene = new Scene();
 // Exponential-squared fog leaves a surface exp(-(d * density)^2) of its own colour at distance d: with the simplified model drawing the whole
@@ -60,8 +78,10 @@ const camera = new PerspectiveCamera(70, 1, NEAR, 16000);
  * near and far planes, and from high up with a 20 cm near plane it runs out: surfaces
  * a few tens of centimetres apart, such as water and the land plane under it, flicker
  * in stripes. Nothing is ever closer than a few metres to a camera that high.
+ * Only for the canvas's own depth buffer: the floating-point one has precision to spare (depth.ts).
  */
 function fitNearPlane(): void {
+  if (frame.deep) return;
   const wanted = MathUtils.clamp(camera.position.y * 0.02, NEAR, 40);
   if (Math.abs(wanted - camera.near) > camera.near * 0.1) {
     camera.near = wanted;
@@ -124,8 +144,8 @@ scene.environmentIntensity = 0.55;
 
 scene.add(new HemisphereLight('#e2ebf8', '#9a9488', 1.5));
 const sun = new DirectionalLight('#fff0dc', 3.0);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.castShadow = LEVELS[level].shadowMap > 0;
+sun.shadow.mapSize.setScalar(LEVELS[level].shadowMap || LEVELS.best.shadowMap);
 // Shadow casters are drawn back-face-only, and nothing lit by the sun is a back
 // face, so no depth bias is needed; any bias would leak light under walls.
 sun.shadow.bias = 0;
@@ -134,13 +154,23 @@ scene.add(sun, sun.target);
 const shadowCentre = new Vector3(Infinity, 0, 0);
 const shadowFocus = new Vector3();
 let shadowRange = 0;
+let shadowsStale = true; // something that casts a shadow has come or gone since the shadow map was drawn
+// The shadow map's own axes on the ground: across and up the picture the sun's camera takes (it looks along the sun's rays, world up on top).
+const shadowAcross = new Vector3(0, 1, 0).cross(sunDirection).normalize();
+const shadowUp = new Vector3().crossVectors(sunDirection, shadowAcross);
 
-/** Keep the shadow box on the ground around the player, wider when seen from the air. */
+/** Keep the shadow box on the ground around the player, wider when seen from the air, and have the shadow map drawn again when it is out of date. */
 function updateShadows(position: Vector3): void {
   const range = position.y > 60 ? SHADOW_RANGE_AERIAL : SHADOW_RANGE;
   shadowFocus.set(position.x, 0, position.z);
   // Re-centre only now and then, so shadow edges do not swim.
-  if (range === shadowRange && shadowCentre.distanceTo(shadowFocus) < range * 0.1) return;
+  if (range === shadowRange && shadowCentre.distanceTo(shadowFocus) < range * 0.1) {
+    if (shadowsStale) renderer.shadowMap.needsUpdate = true;
+    shadowsStale = false;
+    return;
+  }
+  renderer.shadowMap.needsUpdate = true;
+  shadowsStale = false;
   if (range !== shadowRange) {
     shadowRange = range;
     const lens = sun.shadow.camera;
@@ -151,6 +181,14 @@ function updateShadows(position: Vector3): void {
     lens.updateProjectionMatrix();
   }
   shadowCentre.copy(shadowFocus);
+  // Move the box by whole texels of the shadow map. Moved by a fraction of one, every shadow edge is cut along different
+  // texels and the whole picture's shadows twitch each time the box follows the walker.
+  const texel = (2 * range) / sun.shadow.mapSize.x;
+  const across = shadowCentre.dot(shadowAcross);
+  const up = shadowCentre.dot(shadowUp);
+  shadowCentre
+    .addScaledVector(shadowAcross, Math.round(across / texel) * texel - across)
+    .addScaledVector(shadowUp, Math.round(up / texel) * texel - up);
   sun.target.position.copy(shadowCentre);
   sun.position.copy(shadowCentre).addScaledVector(sunDirection, SUN_DISTANCE);
 }
@@ -161,17 +199,31 @@ beyond.rotation.x = -Math.PI / 2;
 beyond.position.y = -3; // well under the water surface, so the two never fight for the same pixels
 scene.add(beyond);
 
-// Capture mode (?capture=<url>) fixes the picture size itself.
-const captureUrl = new URLSearchParams(window.location.search).get('capture');
-
 function resize(): void {
   if (captureUrl) return;
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  frame.resize();
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 resize();
+
+/** Draw at another level from now on (quality.ts): the picture and the shadows. How far the tiles reach is the city's (`City.setReach`). */
+function setLevel(next: Level): void {
+  level = next;
+  const quality = LEVELS[next];
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
+  resize(); // the picture takes the new size
+  frame.setSamples(quality.samples);
+  sun.castShadow = quality.shadowMap > 0;
+  if (quality.shadowMap > 0 && sun.shadow.mapSize.x !== quality.shadowMap) {
+    sun.shadow.mapSize.setScalar(quality.shadowMap);
+    sun.shadow.map?.dispose(); // made again at the new size the next time it is drawn
+    sun.shadow.map = null;
+  }
+  shadowCentre.set(Infinity, 0, 0); // the box is placed afresh (it moves by texels) and the map drawn again
+}
 
 let noticeTimer = 0;
 function notice(text: string): void {
@@ -202,6 +254,8 @@ async function boot(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
   const tilesetUrl = new URL(query.get('tileset') ?? 'tiles/tileset.json', document.baseURI);
   const city = await City.open(tilesetUrl, scene);
+  city.onChange = () => (shadowsStale = true);
+  city.setReach(LEVELS[level].tileRadius);
   const geo = new Geo(city.frame);
   const player = new Player(city);
   if (captureUrl) {
@@ -217,11 +271,13 @@ async function boot(): Promise<void> {
         resize: (width, height, fov) => {
           renderer.setPixelRatio(1);
           renderer.setSize(width, height, false);
+          frame.resize();
           camera.aspect = width / height;
           camera.fov = fov;
           camera.updateProjectionMatrix();
         },
         fitNearPlane,
+        draw: () => frame.draw(scene, camera),
         updateShadows,
         resetShadows: () => shadowCentre.set(Infinity, 0, 0),
       },
@@ -231,7 +287,7 @@ async function boot(): Promise<void> {
   }
   const input = new Input(canvas);
   player.onRescue = () => notice('Splash. Back on dry land.');
-  if (import.meta.env.DEV) Object.assign(window, { debug: { city, player, scene, renderer } });
+  if (import.meta.env.DEV) Object.assign(window, { debug: { city, player, scene, renderer, camera, frame } });
 
   const modeButton = element<HTMLButtonElement>('mode');
   function setFlying(flying: boolean): void {
@@ -263,6 +319,36 @@ async function boot(): Promise<void> {
     setFlying(!player.flying);
     modeButton.blur();
   });
+
+  const qualities = element<HTMLSelectElement>('quality');
+  qualities.add(new Option(AUTO.label, 'auto'));
+  for (const [key, quality] of Object.entries(LEVELS)) qualities.add(new Option(quality.label, key));
+  qualities.value = choice;
+  /** Draw at a level from now on: the picture, the shadows and how far the full tiles reach. */
+  function useLevel(next: Level): void {
+    setLevel(next);
+    city.setReach(LEVELS[next].tileRadius, player.position);
+  }
+  qualities.addEventListener('change', () => {
+    choice = qualities.value as Choice;
+    governor = choice === 'auto' ? new Governor() : undefined;
+    useLevel(choice === 'auto' ? 'best' : choice);
+    remember(choice);
+    notice(choice === 'auto' ? AUTO.says : LEVELS[choice].says);
+    qualities.blur();
+  });
+  /** `auto`: a reading of the frame rate, taken while nothing was loading, may move the level (the menu stays on Automatic). */
+  function automatic(framesPerSecond: number, now: number): void {
+    const step = governor?.feed(framesPerSecond, now);
+    if (!step) return;
+    useLevel(step.level);
+    notice(
+      step.why === 'slow'
+        ? `Frames were slow: drawing at ${LEVELS[step.level].label} now. The menu beside ${modeButton.textContent} changes it.`
+        : `${LEVELS[step.tried ?? step.level].label} was no faster: back to ${LEVELS[step.level].label}`,
+    );
+  }
+  if (import.meta.env.DEV) Object.assign((window as unknown as { debug: object }).debug, { automatic, quality: () => ({ choice, level }) });
 
   const start = city.places[0];
   go(readHash() ?? (start ? { ...start, altitude: 0, pitch: 0 } : { lat: 42.3587, lon: -71.063, heading: 0, altitude: 0, pitch: 0 }));
@@ -395,10 +481,18 @@ async function boot(): Promise<void> {
   ].map((name) => `, ${name}`).join('');
   element('attribution').append('Map data © ', credit, others, date ? `, ${date}` : '');
 
+  const rate = new FrameRate();
+  const fps = element('fps');
+  // Whether a tile was on its way at any time during the reading in progress: such a reading has the frames that were held
+  // up while the tile was made into scene objects, and is not shown to `auto`.
+  let loadingSeen = true;
+  const count = (value: number): string =>
+    value >= 1e6 ? `${(value / 1e6).toFixed(1)} million` : (Math.round(value / 1000) * 1000).toLocaleString('en-US');
+
   let last = performance.now();
   let slowTick = 0;
   let hashTick = 0;
-  function frame(now: number): void {
+  function tick(now: number): void {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (started) player.update(dt, input);
@@ -438,10 +532,24 @@ async function boot(): Promise<void> {
         if (hash !== window.location.hash) window.history.replaceState(null, '', hash);
       }
     }
-    renderer.render(scene, camera);
-    requestAnimationFrame(frame);
+    if (city.busy) loadingSeen = true;
+    frame.draw(scene, camera);
+    const reading = rate.tick(now);
+    if (reading) {
+      if (!loadingSeen) automatic(reading.fps, now);
+      loadingSeen = city.busy;
+      fps.textContent = `${reading.fps.toFixed(0)} fps`;
+      const { triangles, calls } = renderer.info.render; // of the frame just drawn (with the shadow map, when that was drawn too)
+      const samples = frame.sampleCount;
+      fps.title =
+        `${reading.ms.toFixed(1)} ms a frame, the slowest ${reading.slowest.toFixed(0)} ms. ` +
+        `${count(triangles)} triangles in ${calls} draws, ${canvas.width} x ${canvas.height} pixels` +
+        (samples ? `, ${samples} samples each` : '') +
+        `. Setting: ${choice === 'auto' ? `${AUTO.label}, now ${LEVELS[level].label}` : LEVELS[level].label}.`;
+    }
+    requestAnimationFrame(tick);
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(tick);
 }
 
 boot().catch((error: unknown) => {

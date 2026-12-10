@@ -112,6 +112,22 @@ requires a client to shade a mesh with no normals by each face's own normal.
 Vertices are shared where position, colour, UV and feature id agree, and
 indices are 16-bit wherever a mesh is small enough.
 
+No two buildings have a surface in one plane facing the same way: drawn twice
+there, a wall or a roof flickers between the two (see `depth.ts` below).
+`overlaps.py` sees to it in two steps. Before anything is drawn, a building
+drawn as a block (its footprint from its foot to its top) that stands partly
+inside a taller block keeps only what the taller one does not fill: beside it,
+under its foot, above its top. After a tile's buildings are drawn, every
+triangle that lies within 3 cm and half a degree of the plane of another
+building's triangle, facing the same way and overlapping it, has the overlap
+cut out of it if its building comes earlier in the data; its UVs and colours
+are carried over, so the windows on what is left stay where they were. That
+covers what is not a block: the City's model of one building that reaches over
+its neighbour, a part with a pitched roof mapped inside another. Buildings of
+the neighbouring tiles are drawn aside and compared too, so both tiles agree
+on who keeps a surface; a build of only some tiles does not let a building of
+a tile it does not write cut anything.
+
 Ground layers never overlap. Where two meet, the higher priority one wins:
 roads, then rail, paths, water, beds, green, ground. Where two kinds of path
 overlap, the first kind in `COVERS` in `tiles.py` shows. Where two green areas
@@ -132,7 +148,14 @@ whole numbers that leave a repeating pattern unchanged: `u` starts at
 counting cells. A wall that says whether it has a shop front has a negative
 `n`: `-(1 + seed + 4 × state)`, seed 0 to 3, state 0 for an ordinary ground
 floor, 1 for a shop front (the map has a shop behind this wall), 2 for a wall
-that starts above the ground (no shop front, no base course). The walls of
+that starts above the ground (no shop front, no base course), 3 for a wall
+of a style of its own, whose `seed` is then the style: 0 mirror glass, 1 an
+arcade. A styled wall has its whole part even where it is too short for a
+bay. An arcade's `u` runs over its arches plus 0.65 of a bay of plain wall
+at each end (a wall too short for an arch counts its length in bays and has
+none), its `v` carries the number of arches plus one where another wall's
+carries its storeys, and the alpha of its vertex colour is the width of one
+bay over the wall's height, times 255 (255 on every other wall). The walls of
 buildings drawn from the map's outlines, from stepped roofs and from the
 City's models say so. A `n` of 0 or more is the older form, still read (a
 ballpark's outside wall and the wall behind a portico are written this way):
@@ -207,22 +230,48 @@ Beyond the tiles a viewer has loaded in full, it draws a much simpler copy of th
 kilometres without loading every tile. The build writes it after the tiles (`lod.py`):
 
 - **Files.** One glTF per super tile of 4 x 4 base tiles (1,024 m): `lod1/<I>_<J>.glb`, with `I = floor(tx / 4)` and
-  `J = floor(ty / 4)`. `boston` has 36 of them, about 17 MB (11% of the full tiles' size).
+  `J = floor(ty / 4)`. `boston` has 36 of them, about 31 MB (a tenth of the full tiles' size).
 - **Nodes.** Each base tile is its own node, `cell_<tx>_<ty>`, translated from the super tile's south-west corner (glTF axes,
-  like a tile's own file), so a client can hide one cell at a time. A cell with nothing in it has no node. Each node has two
-  meshes: `lod_land` (buildings, tree crowns, ground, lawn, roads: vertex colours, flat shaded) and `lod_water`. The two
-  names repeat in every cell of a file and loaders make object names unique (three.js turns the second `lod_water` into
-  `lod_water_1`), so a client tells the layers apart by the mesh's material, which is named `lod_land` or `lod_water` too.
+  like a tile's own file), so a client can hide one cell at a time. A cell with nothing in it has no node. Each node has up to
+  three meshes: `lod_land` (buildings, ground, lawn, roads: vertex colours, flat shaded), `lod_water` and `lod_trees` (the
+  trees, as cards: below). The names repeat in every cell of a file and loaders make object names unique (three.js turns
+  the second `lod_water` into `lod_water_1`), so a client tells the layers apart by the mesh's material, which has the
+  layer's name too.
 - **Content.** Buildings are extruded from simplified footprints (sheds under 60 m2 and 6 m tall are dropped, a pitched roof is
-  flat at the eaves plus 40% of its rise, a building whose roof steps is one block per roof height, wall colour is the far tint the facade shader fades to). The flat surfaces are the
+  flat at the eaves plus 40% of its rise, a building whose roof steps is one block per roof height, wall colour is the far tint the facade shader fades to).
+  A building that stands out keeps its real shape instead (`lod.stands_out`): one the full tiles draw from the City's 3D model
+  or with a pitched roof, whose top is 30 m or more above the ground and 4 m or more above its eaves (a spire, a dome, a
+  tower on a podium, a hipped roof), and any such tower of 60 m: 1,406 buildings in `boston`. It is drawn face for face from its
+  model, or with its roof, each wall face in its own far tint; a building the same model covers is then left out. The flat surfaces are the
   full tiles' own cut, non-overlapping, the land at z = 0 and the water at the full tiles' water level (z = -0.6, so open water has no step where a cell meets a full tile), cut at tile edges, simplified to 3 m as one coverage so shared edges stay
-  shared. Trees of 6 m crown or more are 8-triangle double pyramids. Paths narrower than 4 m, rail, furniture, barriers, paint
+  shared. A tree with a crown of 3 m or more is a card in `lod_trees` (below). Paths narrower than 4 m, rail, furniture, barriers, paint
   and monuments are left out. There is no semantics file, no feature ids and nothing to collide with or pick.
+- **The alpha of a colour in `lod_land`** is the share of the colour that is the surface itself: 255 on everything but a
+  building's wall, and on a wall less by the share that is the sky in its glass (about 250 on brick and stone, 144 on a
+  glass curtain wall, 13 on mirror glass). The colour is the two added up, so a client may ignore the alpha and draw the
+  colour as it is. The browser viewer lights the wall's share and sends the rest out as light, as the facade shader does
+  with a window's reflection, scaled by what glass shows in the direction the wall is seen from (`farWalls` in
+  `web/src/facade.ts`): a deeper sky looked up at, the street looked down on from the air, and on mirror glass (an alpha
+  under 0.12) the town in the lowest storeys. Painted on as colour, the reflection went dark wherever the sun was not on
+  the wall, and the far copy of a glass tower stood navy beside the same tower in a full tile.
+- **A tree in `lod_trees`** is a card: two triangles that stand east and up through the middle of the crown (the card
+  faces south), from the lowest foliage to the top of the tree and as wide as the crown. There is no trunk. `TEXCOORD_0` is
+  each corner's offset from the middle of the crown, in metres east and metres up, so in glTF axes `POSITION - (u, v, 0)` is
+  that middle, `|u|` half the crown's width and `|v|` half the height of its foliage. `COLOR_0` is the colour of the crown
+  as a whole (the leaf colour, between its shade and its sunlit tone, with the tree's own tint), and its alpha the shape: 255
+  a round crown, 0 a cone standing on its foot (a conifer). A client that does nothing with this has a green card where
+  each tree stands. The browser viewer turns every card to face the camera and draws the crown on it
+  (`web/src/crowns.ts`): as wide as the crown and as tall as its foliage from the side, a disc from straight above and the
+  outline of the same ellipsoid in between; a lumpy edge that differs from side to side; and the surface of a ball, lit by
+  the sun and painted as the full tree is, in shade low down and underneath and sunlit on top. The drawn crown fills what
+  the full trees' foliage fills, measured on 700 of them: 0.93 of the width and 0.77 of the ellipse. A tree is the one
+  thing in the far copy whose outline is worked out for where the viewer stands: a solid that looks round needs hundreds of
+  triangles, and with eight a far tree was a double pyramid. `boston` has 30,375 cards (of 36,162 trees).
 - **In `tileset.json`.** `extras.lod = {"levels": [{"level": 1, "super": 4, "tiles": [{"uri": "lod1/I_J.glb", "super":
   [I, J], "cells": [[tx, ty], ...]}]}]}`. `levels` is a list so a coarser level 2 (16 x 16) can be added for a whole city.
 - **Clients** show a cell only while its full tile is not loaded: the district is visible at once, each cell swaps out as its
   full tile arrives, and swaps back when it is unloaded. The browser viewer fetches the files by distance (out to 9 km),
-  keeps full tiles within 1.2 km when LOD is present (1.8 km otherwise), thins the fog (0.00018) and draws no shadows on
+  keeps full tiles within 1.2 km when LOD is present (1.8 km otherwise; 1 km or 800 m at a lower performance setting), thins the fog (0.00018) and draws no shadows on
   the far copy. Address switches: `?lod=0` turns it off, `?lod=tint` colours the far cells pink to show the seam, `?radius=`
   sets the full-tile radius and `?fog=` the fog density. Capture views take an `altitude` (above 2 m is flying).
 
@@ -393,9 +442,50 @@ any address given as `?tileset=<url>`.
   whatever is there, since a bridge deck or a bed stands above the ground around it. Collision is against the real tile geometry, so anything a
   future build adds (terrain, steps, bridges) is walkable without viewer changes.
 - [`main.ts`](../web/src/main.ts) sets up lighting, sky and the on-screen text.
-  The camera's near plane moves out as the camera climbs, and the plain land
-  plane under the model sits well below the water. Without both, seen from high
-  up the water broke into stripes where the depth buffer ran out of precision.
+  The box the sun's shadows are drawn in follows the walker in steps, and each
+  step is a whole number of the shadow map's texels, so the shadows do not
+  twitch when it moves. The plain land plane under the model sits well below
+  the water.
+- [`depth.ts`](../web/src/depth.ts) draws each frame. The scene goes into a
+  picture of its own, not straight to the canvas: 8 bits a channel, tone-mapped
+  and in sRGB as the canvas was, with 8 samples a pixel (4 where the picture has
+  more than 4.2 million pixels) and a 32-bit floating-point depth buffer that
+  three.js fills in reverse (`reversedDepthBuffer`: 1 at the near plane, 0 far
+  away). The picture is then copied to the canvas. The canvas's own depth
+  buffer is 24 bits of fixed point, which with a near plane at 20 cm cannot
+  tell two surfaces 40 cm apart from each other at 1.2 km, or 7 m apart at
+  5 km: they flickered through each other as the camera moved. The reversed
+  floating-point buffer tells 3 cm apart at 9 km. Where the browser lacks
+  `EXT_clip_control` the frame is drawn straight to the canvas as before, and
+  only then does the camera's near plane move out as the camera climbs
+  (`fitNearPlane`), which is what kept the water from breaking into stripes
+  seen from high up. `?depth=plain` asks for that path and `?samples=<n>` sets
+  the samples, for comparing. What no depth buffer can settle is two surfaces
+  in exactly the same plane, and the finer buffer shows those up more: the
+  pipeline leaves none between buildings (`overlaps.py`, above).
+- [`quality.ts`](../web/src/quality.ts) is the one performance setting (the
+  menu beside the Walk button; `?quality=auto`, `best`, `balanced` or `fast`
+  in the address; the choice is kept in `localStorage`) and the frame counter in the
+  footer, whose tooltip has the frame's time, triangles, draws and picture
+  size. A level sets four things together: the most device pixels drawn per
+  CSS pixel (2, 1.5, 1), the samples a pixel holds (8, 4, 2), the side of the
+  sun's shadow map (4096, 2048, no shadows) and how far full tiles are loaded
+  (1,200 m, 1,000 m, 800 m). Capture mode always uses `best`. `?samples=`
+  and `?radius=` in the address still decide theirs. The default is `auto`
+  (`Governor`): every visit starts at `best`, and while the frame rate over
+  three seconds stays under 40 a second it goes to `balanced`, and from
+  there under 28 a second to `fast`. A step that does not bring 15% more
+  frames in the next three seconds is taken back (the drawing is not what is
+  slow), and no step is tried for a minute after that, then two, then four.
+  It never steps up by itself: under the screen's own limit the frame rate
+  cannot say whether a better picture would still be smooth. Readings taken
+  while a tile is loading, or under 2 frames a second (a window out of
+  view), are left out.
+  The shadow map is not drawn every frame: only when the shadow box has
+  moved, a full tile has come or gone, or the setting has changed
+  (`updateShadows` in `main.ts`), because the sun stands still and nothing
+  that casts a shadow moves. Something new that moves and casts a shadow has
+  to ask for it (`renderer.shadowMap.needsUpdate = true`).
 - [`notes.ts`](../web/src/notes.ts) and [`notepad.ts`](../web/src/notepad.ts)
   handle notes, described next.
 - [`lod.ts`](../web/src/lod.ts) loads the far copy and shows each of its cells

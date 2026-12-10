@@ -44,8 +44,8 @@ CREDIT = "City of Boston Planning Department 3D model"
 FILE = "city3d.npz"
 
 WALL_NZ = 0.1  # a triangle whose normal tilts less than this from the horizontal is a wall; steeper slopes up are roofs
-PLANE_ANGLE = 1.0  # degrees: faces whose normals differ by less than about this lie in one plane if they are also this close
-PLANE_OFFSET = 0.1  # metres
+PLANE_ANGLE = 1.0  # degrees: a triangle whose normal is within this of a plane's lies in the plane if its corners are also this close
+PLANE_OFFSET = 0.1  # metres from the plane
 SNAP = 0.001  # metres: corners closer than this are one corner
 MIN_TRIANGLE = 1e-4  # m²
 KEEP_STATUS = ("Current", "Approved Demo", "Complete")  # a building that stands (History is gone; the rest are proposals)
@@ -118,8 +118,36 @@ def _pieces(geometry) -> list[Polygon]:
     return [g for g in getattr(geometry, "geoms", [geometry]) if isinstance(g, Polygon) and not g.is_empty and g.area > 1e-6]
 
 
+def _planes(normal: np.ndarray, corners: np.ndarray, area: np.ndarray) -> tuple[np.ndarray, list[int]]:
+    """Which triangles lie in one plane: a number for each triangle (those with one number are one flat face), and for each
+    number the triangle that gave the plane.
+
+    `normal` is each triangle's unit normal and `corners` its three corners: in plan alone for walls (two numbers each: a
+    wall's plane is vertical), in space for roofs. The largest triangle not yet placed gives the next plane, and every
+    triangle not yet placed whose normal is within PLANE_ANGLE of that triangle's and whose corners all lie within
+    PLANE_OFFSET of its plane is in it. So making a face flat moves no corner further than that.
+
+    The distance is measured from the plane. It was first taken as each triangle's own offset from the world's origin,
+    rounded: a hair between two normals is metres at 2 km, so the triangles of one wall fell into different faces, and
+    triangles of walls metres apart into one, which was then flattened to their mean. Half of a tower's wall stood 5 m
+    behind the other half, and the street showed through the gap."""
+    group = np.full(len(area), -1, np.int64)
+    seeds: list[int] = []
+    left = np.argsort(-area, kind="stable")
+    near = math.cos(math.radians(PLANE_ANGLE))
+    while len(left):
+        seed = int(left[0])
+        depth = corners[left] @ normal[seed]  # (triangles left, 3): each corner's distance along the plane's normal
+        inside = (normal[left] @ normal[seed] >= near) & (np.abs(depth - depth[0].mean()).max(axis=1) <= PLANE_OFFSET)
+        inside[0] = True  # (a wall that leans is not in its own vertical plane)
+        group[left[inside]] = len(seeds)
+        seeds.append(seed)
+        left = left[~inside]
+    return group, seeds
+
+
 def faces(tri: np.ndarray) -> tuple[Faces, list[Polygon]]:
-    """Join the triangles that lie in one plane into faces and triangulate each face again.
+    """Join the triangles that lie in one plane into faces (`_planes`) and triangulate each face again.
 
     Down-facing triangles (the underside of an eave) are dropped. A face is a wall when its normal is horizontal to within
     WALL_NZ; its triangles are made in the wall's own plane, so a wall is exactly vertical. A roof face is a plane fitted to
@@ -127,7 +155,7 @@ def faces(tri: np.ndarray) -> tuple[Faces, list[Polygon]]:
     """
     normal, area = _normals(tri)
     keep = area >= MIN_TRIANGLE
-    tri, normal = tri[keep], normal[keep]
+    tri, normal, area = tri[keep], normal[keep], area[keep]
     up = normal[:, 2] >= WALL_NZ
     wall = np.abs(normal[:, 2]) < WALL_NZ
     out_tri: list[np.ndarray] = []
@@ -140,17 +168,11 @@ def faces(tri: np.ndarray) -> tuple[Faces, list[Polygon]]:
         out_face.append(np.full(len(corners), len(out_wall), np.int32))
         out_wall.append(is_wall)
 
-    # Roofs: group by the plane's normal and offset, join in plan, fit the plane, triangulate.
+    # Roofs: group by plane, join in plan, fit the plane, triangulate.
     if up.any():
-        t, n = tri[up], normal[up]
-        centre = t.mean(axis=1)
-        offset = (n * centre).sum(axis=1)
-        key = np.column_stack(
-            [np.round(n[:, 0] * 57.3 / PLANE_ANGLE), np.round(n[:, 1] * 57.3 / PLANE_ANGLE), np.round(offset / PLANE_OFFSET)]
-        ).astype(np.int64)
-        _, group = np.unique(key, axis=0, return_inverse=True)
-        group = group.ravel()
-        for g in range(group.max() + 1):
+        t = tri[up]
+        group, seeds = _planes(normal[up], t, area[up])
+        for g in range(len(seeds)):
             members = t[group == g]
             joined = shapely.union_all(shapely.set_precision(shapely.polygons(members[:, :, :2]), SNAP))
             points = members.reshape(-1, 3)
@@ -164,22 +186,18 @@ def faces(tri: np.ndarray) -> tuple[Faces, list[Polygon]]:
                 z = vertices[:, 0] * coeff[0] + vertices[:, 1] * coeff[1] + coeff[2]
                 emit(np.column_stack([vertices, z])[triangles], False)
 
-    # Walls: group by direction and offset, join in the wall's own plane (along, up), triangulate there and stand it back up.
+    # Walls: group by vertical plane, join in the wall's own plane (along, up), triangulate there and stand it back up.
+    # The wall faces the way its largest triangle does and stands at the mean of its triangles, weighted by their size.
     if wall.any():
         t, n = tri[wall], normal[wall]
         horizontal = n[:, :2] / np.maximum(np.linalg.norm(n[:, :2], axis=1), 1e-12)[:, None]
-        angle = np.degrees(np.arctan2(horizontal[:, 1], horizontal[:, 0]))
-        offset = (horizontal[:, None, :] * t[:, :, :2]).sum(axis=2).mean(axis=1)
-        key = np.column_stack([np.round(angle / PLANE_ANGLE) % round(360 / PLANE_ANGLE), np.round(offset / PLANE_OFFSET)]).astype(np.int64)
-        _, group = np.unique(key, axis=0, return_inverse=True)
-        group = group.ravel()
-        for g in range(group.max() + 1):
+        group, seeds = _planes(horizontal, t[:, :, :2], area[wall])
+        for g, seed in enumerate(seeds):
             members = t[group == g]
-            direction = np.degrees(np.mean(np.unwrap(np.radians(angle[group == g]))))
-            nx, ny = np.cos(np.radians(direction)), np.sin(np.radians(direction))
+            nx, ny = horizontal[seed]
             tangent = np.array([-ny, nx])
             along = members[:, :, :2] @ tangent
-            plane = (members[:, :, 0] * nx + members[:, :, 1] * ny).mean()
+            plane = float(np.average((members[:, :, 0] * nx + members[:, :, 1] * ny).mean(axis=1), weights=area[wall][group == g]))
             flat = np.stack([along, members[:, :, 2]], axis=2)  # (k, 3, 2): ccw seen from outside, since tangent x up = normal
             # Triangles may be wound either way in the file; the polygons do not care.
             joined = shapely.union_all(shapely.set_precision(shapely.polygons(flat), SNAP))
@@ -878,14 +896,20 @@ def wall_rise(shells) -> float | None:
     return float(low[order][min(int(np.searchsorted(cumulative, 0.05)), len(low) - 1)])
 
 
-def _wall_uvs(tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: float | None = None, fronts=None) -> np.ndarray:
+def _wall_uvs(
+    tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: float | None = None, fronts=None, style: int = 0, bay: float | None = None,
+    shares: list | None = None,
+) -> np.ndarray:
     """Facade UVs (m, 3, 2) for wall triangles in tile-local metres, as `mesh.add_walls(facade=True)` makes them: u counts window
     bays along the wall and v storeys up it, with the per-wall seed and the storey count carried in their whole parts. A wall
     face is one unit: its bays and storeys are counted over the whole face, however many triangles it was cut into. With `fronts`
     (a building's `fronts`, tile-local, possibly empty) a face says whether it has a shop front (mesh.facade_u): the model's wall is
-    where the map's is to within a few metres (FRONT_REACH), so the reach is wider than for an extruded outline (MODEL_FRONT_TOLERANCE)."""
+    where the map's is to within a few metres (FRONT_REACH), so the reach is wider than for an extruded outline (MODEL_FRONT_TOLERANCE).
+    `style` and `bay` are a style of the building's own and the width of its bays (mesh.add_walls); of an arcade's faces only those
+    that start on the ground are an arcade, the others ordinary raised walls. `shares`, a list, receives one array: for each
+    triangle of an arcade, the width of one bay of its face as a share of the face's height (mesh.bay_alpha), and NaN for any other."""
     from .mesh import BAY_WIDTH, FACADE_SEEDS, FLOOR_HEIGHT, MAX_STOREYS, SEED_STRIDE, STOREY_STRIDE, facade_seeds, shop_walls
-    from .mesh import MODEL_FRONT_TOLERANCE, SHOP_FRONT, SHOP_NONE, SHOP_RAISED
+    from .mesh import MODEL_FRONT_TOLERANCE, SHOP_FRONT, SHOP_NONE, SHOP_RAISED, SHOP_STYLED, STYLE_ARCADE, STYLE_MIRROR, arcade_cells
 
     cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     horizontal = cross[:, :2] / np.maximum(np.hypot(cross[:, 0], cross[:, 1]), 1e-12)[:, None]
@@ -903,9 +927,18 @@ def _wall_uvs(tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: floa
     first = np.zeros(count, dtype=np.int64)
     first[inverse[::-1]] = np.arange(len(inverse))[::-1]
     length = high - low
-    bays = np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0)
+    bays = np.where(length >= 1.5, np.maximum(1, np.round(length / (bay or BAY_WIDTH))), 0.0)
     rise = np.maximum(top - foot, 1e-6)
     floors = np.maximum(1, np.round(rise / (storey or FLOOR_HEIGHT)))
+    styled = np.full(count, style >= STYLE_MIRROR)  # the faces that say their style, and nothing about shops (mesh.SHOP_STYLED)
+    if style == STYLE_ARCADE:  # on the ground: piers at the ends of each face, and v counts the arches (mesh.ARCADE_END)
+        styled = foot <= 0.5
+        cells, arches = arcade_cells(length, bay or BAY_WIDTH)
+        bays = np.where(styled, cells, np.where(length >= 1.5, np.maximum(1, np.round(length / BAY_WIDTH)), 0.0))
+        floors = np.where(styled, arches + 1, floors)
+    if shares is not None:
+        shares.append(np.where(styled, length / np.maximum(bays, 1e-6) / rise, np.nan)[inverse])
+    code = -(1 + (style - STYLE_MIRROR) + FACADE_SEEDS * SHOP_STYLED) * SEED_STRIDE
     if fronts is None:
         seed = (facade_seeds(tri[first, 0, :2]) + np.where((foot > 0.5) | (not shops), FACADE_SEEDS, 0)) * SEED_STRIDE
     else:
@@ -918,7 +951,8 @@ def _wall_uvs(tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: floa
         a, b = centre - tangent_f * half[:, None], centre + tangent_f * half[:, None]
         walls = shop_walls(a, b, np.asarray(fronts, float).reshape(-1, 4), tolerance=MODEL_FRONT_TOLERANCE)  # the outside is on the right of a -> b, as shop_walls wants
         seed = -(1 + facade_seeds(tri[first, 0, :2]) + FACADE_SEEDS * np.where(foot > 0.5, SHOP_RAISED, np.where(shops & walls, SHOP_FRONT, SHOP_NONE))) * SEED_STRIDE
-    base = np.where(bays > 0, seed, 0.0)
+    seed = np.where(styled, code, seed)
+    base = np.where((bays > 0) | styled, seed, 0.0)  # as mesh.facade_u: a styled wall too short for a bay still says its style
     span = np.maximum(length, 1e-6)
     u = base[inverse][:, None] + np.where(
         bays[inverse][:, None] > 0, (along - low[inverse][:, None]) / span[inverse][:, None] * bays[inverse][:, None], 0.0
@@ -928,8 +962,24 @@ def _wall_uvs(tri: np.ndarray, fid: np.ndarray, shops: bool = True, storey: floa
     return np.stack([u, v], axis=2)
 
 
-def add_shell(walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feature: int = 0, shops: bool = True, storey: float | None = None, fronts=None) -> None:
-    """Draw a placed model: its roofs (flat or sloped) into `roofs` and its walls, with facade UVs, into `walls`."""
+def wall_floors(tri: np.ndarray, fid: np.ndarray, storey: float | None = None, style: int = 0, bay: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """For each wall triangle of a model (tile-local metres, with its face's number), what the facade shader reads from its face:
+    the number of storeys (0 where the UVs cannot count them) and whether the face is too short for a bay, so that the shader
+    leaves it plain. The far copy paints each face the colour its facade fades to (lod.py), and that depends on both."""
+    from .mesh import STOREY_STRIDE
+
+    uv = _wall_uvs(tri, fid, storey=storey, style=style, bay=bay)
+    return np.floor(uv[:, 0, 1] / STOREY_STRIDE + 0.004), (uv[:, :, 0] == 0).all(axis=1)
+
+
+def add_shell(
+    walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feature: int = 0, shops: bool = True, storey: float | None = None, fronts=None,
+    style: int = 0, bay: float | None = None,
+) -> None:
+    """Draw a placed model: its roofs (flat or sloped) into `roofs` and its walls, with facade UVs, into `walls`. `style` and `bay`
+    are a style of the building's own and the width of its bays (features.facade_style, features.facade_bay)."""
+    from .mesh import STYLE_ARCADE
+
     tri = shell.triangles.astype(np.float64)
     tri[:, :, 0] -= origin[0]
     tri[:, :, 1] -= origin[1]
@@ -941,7 +991,13 @@ def add_shell(walls, roofs, shell: Shell, origin, wall_colour, roof_colour, feat
         cross = np.cross(part[:, 1] - part[:, 0], part[:, 2] - part[:, 0])
         normals = cross / np.maximum(np.linalg.norm(cross, axis=1), 1e-12)[:, None]
         indices = np.arange(len(part) * 3)
-        uvs = _wall_uvs(part, shell.face[subset], shops, storey, None if fronts is None else np.asarray(fronts, float).reshape(-1, 4) - np.array([origin[0], origin[1], 0.0, 0.0])).reshape(-1, 2) if builder is walls else None
+        uvs, shares = None, []
+        if builder is walls:
+            local = None if fronts is None else np.asarray(fronts, float).reshape(-1, 4) - np.array([origin[0], origin[1], 0.0, 0.0])
+            uvs = _wall_uvs(part, shell.face[subset], shops, storey, local, style, bay, shares).reshape(-1, 2)
+            if style == STYLE_ARCADE and colour is not None:  # each face says how wide its bays are (mesh.bay_alpha)
+                colour = np.repeat(np.asarray(colour, dtype=np.uint8).reshape(1, 4), len(part) * 3, axis=0)
+                colour[:, 3] = np.repeat(np.where(np.isnan(shares[0]), 255, np.clip(np.round(np.nan_to_num(shares[0]) * 255.0), 1, 254)), 3)
         builder.add(part.reshape(-1, 3), np.repeat(normals, 3, axis=0), indices, uvs=uvs, colour=colour, feature=feature)
 
 

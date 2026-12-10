@@ -113,7 +113,11 @@ npm run dev                       # then open http://localhost:5173
 Controls: `W A S D` to walk, mouse to look, `Shift` to run, `Space` to jump,
 `F` to fly, `1` to `9` to jump to landmarks, `N` to leave a note. The address
 bar tracks where you are standing, so a copied link drops someone else at the
-same spot.
+same spot. The menu beside the Walk button trades picture for speed:
+Automatic (the default) starts at the best picture and steps down while the
+frames stay slow, or pick Best picture, Balanced or Fastest yourself; the
+choice is kept for the next visit. The frames per second are shown at the
+bottom left.
 
 ## How it works
 

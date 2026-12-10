@@ -56,6 +56,36 @@ def _square(x, y, size):
     return [tuple(float(v) for v in world.to_lonlat(cx, cy)) for cx, cy in corners]
 
 
+def _relation(ident, tags, outer, inner=None):
+    members = [{"type": "way", "ref": ref, "role": role, "geometry": [{"lon": lon, "lat": lat} for lon, lat in points]} for ref, role, points in [outer, *([inner] if inner else [])]]
+    return {"type": "relation", "id": ident, "tags": {**tags, "type": "multipolygon"}, "members": members}
+
+
+def test_a_building_mapped_as_a_relation_and_as_its_own_outline_is_drawn_once():
+    outline, court = _square(0, 0, 40), _square(15, 15, 10)
+    elements = [
+        _way(1, {"building": "office"}, outline),  # the relation's outline, tagged as a building too
+        _relation(9, {"building": "commercial", "height": "41"}, (1, "outer", outline), (2, "inner", court)),
+        _way(3, {"building": "yes"}, _square(100, 0, 10)),  # a building of its own
+    ]
+    scene = classify(elements)
+    assert sorted(b.id for b in scene.buildings) == ["r9", "w3"]  # whichever comes first in the data
+    assert sorted(b.id for b in classify(elements[::-1]).buildings) == ["r9", "w3"]
+    kept = next(b for b in scene.buildings if b.id == "r9")
+    assert kept.height == 41 and kept.polygon.area == pytest.approx(1500, rel=1e-3)  # the one with the courtyard
+
+
+def test_an_outline_that_is_a_part_of_its_relation_is_kept():
+    outline = _square(0, 0, 40)
+    elements = [
+        _way(1, {"building:part": "yes", "height": "30"}, outline),
+        _relation(9, {"building": "dormitory"}, (1, "outer", outline)),
+    ]
+    scene = classify(elements)
+    assert [b.id for b in scene.buildings] == ["w1"]  # the part is drawn; the outline it fills goes (the Simple 3D Buildings rule)
+    assert [b.id for b in scene.outlines] == ["r9"]
+
+
 def test_classify_sorts_elements_into_features():
     lon, lat = (float(v) for v in world.to_lonlat(5.0, 5.0))
     elements = [

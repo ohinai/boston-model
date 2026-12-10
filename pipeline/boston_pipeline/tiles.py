@@ -26,12 +26,13 @@ from .barriers import add_barrier, add_gate, gate_plan, gate_swing_side, join_ga
 from .bridges import SUSPENSION, add_bridge, bridge_style, deck_height
 from .spans import Spans, find as find_spans
 from .facing import bench_facings
-from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, parse_colour, polygons_of, storey_height, windowless
+from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, facade_bay, facade_style, parse_colour, polygons_of, storey_height, windowless
 from .furniture import add_object
 from .gltf import Material, write_glb
 from .groundlook import add_bed_planting, add_lawn, add_mulch, bed_style, mulch_radius
 from .markings import add_asphalt, add_paint, add_path_paint, plan as plan_markings
 from .mesh import MeshBuilder, add_flat, add_skirt, add_walls, colour_bytes
+from .overlaps import carve, pieces_of, reach, settle
 from .pavilions import add_dock_edge, add_pavilion, painted_pier, roof_shape
 from .playgrounds import add_open_structure, add_plots
 from .porticos import add_portico, is_portico
@@ -219,6 +220,11 @@ class Context:
     markings: object = None  # every piece of road paint in the district (see markings.plan)
     spans: Spans | None = None  # the raised road and rail bridges over water (see spans.py)
     sports: object = None  # the lines, nets and dirt of every pitch in the district (see sports.plan)
+    order: dict[int, int] = field(default_factory=dict)  # each building's place in the data, by id(building) (see overlaps.settle)
+    reach: list = field(default_factory=list)  # for each building in that order, the box nothing of it is drawn outside
+    reach_tree: STRtree | None = None  # of those boxes
+    homes: list = field(default_factory=list)  # the tile each building is drawn in, in the same order
+    built: frozenset = frozenset()  # the tiles this build writes
 
 
 ROAD_BRIDGE_REACH = 6.0  # a footway this close to a carriageway is part of a road bridge
@@ -248,6 +254,7 @@ def _free_standing_over_water(line, water: PolygonIndex, roads: PolygonIndex) ->
 
 
 def prepare(scene: Scene, tiles: list[tuple[int, int]]) -> Context:
+    carve(scene.buildings)  # blocks mapped through each other keep only what no taller block fills (see overlaps.py)
     surfaces: dict[str, list[Polygon]] = {name: [a.polygon for a in areas] for name, areas in scene.areas.items()}
     labels: dict[str, list] = {name: [a.cover for a in areas] for name, areas in scene.areas.items()}
     labels["bed"] = list(scene.areas["bed"])  # a bed is drawn on its own, so it keeps its identity
@@ -322,7 +329,13 @@ def prepare(scene: Scene, tiles: list[tuple[int, int]]) -> Context:
         sizes[area.id] += area.polygon.area
     kind = lambda tags: tags.get("leisure") or tags.get("landuse") or tags.get("natural") or "area"  # noqa: E731
 
+    reaches = [box(*reach(building)) for building in scene.buildings]
     return Context(
+        order={id(building): place for place, building in enumerate(scene.buildings)},
+        reach=reaches,
+        reach_tree=STRtree(reaches) if reaches else None,
+        homes=_homes(scene, buildings),
+        built=frozenset(tiles),
         layers={name: PolygonIndex(polys, labels[name]) for name, polys in surfaces.items()},
         footprints=PolygonIndex([b.polygon for b in scene.buildings if b.min_height < 1.0]),
         buildings=buildings,
@@ -658,6 +671,60 @@ def _cover_colour(layer: str, cover: str) -> np.ndarray:
     return _colour_cache[key]
 
 
+def _homes(scene: Scene, buildings: dict) -> list:
+    """The tile each building of the scene is drawn in, in the scene's order."""
+    home = {id(building): tile for tile, group in buildings.items() for building in group}
+    return [home[id(building)] for building in scene.buildings]
+
+
+def add_building(ctx: Context, walls: MeshBuilder, roofs: MeshBuilder, building: Building, origin, index: int) -> None:
+    """Draw one building into a tile's `walls` and `roofs`, as feature `index`."""
+    if (plan := stadium.part_plan(building)) is not None:  # a stand, a field wall or a part of a ballpark (see stadium.py)
+        stadium.add_part(walls, roofs, building, plan, origin, feature=index)
+        return
+    if roof_shape(building.tags):  # an open roof on posts, not a box (see pavilions.py)
+        add_pavilion(walls, roofs, building, origin, feature=index)
+        return
+    if add_open_structure(ctx, walls, roofs, building, origin, feature=index):  # a bandstand or gazebo: an open roof on posts, not a box (see playgrounds.py)
+        return
+    if is_portico(building.tags):  # an arcade under a colonnade, not a box (see porticos.py)
+        add_portico(walls, roofs, building, origin, feature=index, against=[p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon])
+        return
+    wall = colour_bytes(building.wall_colour)
+    roof = colour_bytes(building.roof_colour)
+    storey = storey_height(building.tags, building.height - building.min_height)  # one row of windows per storey the map counts
+    look = {"style": facade_style(building.tags), "bay": facade_bay(building.tags)}  # mirror glass, an arcade (features.facade_style)
+    if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
+        storey = storey_height(building.tags, wall_rise(building.shells) or building.height)  # the model's walls, not a stated height
+        for shell in building.shells:
+            add_shell(walls, roofs, shell, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey, **look)
+        for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
+            add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey, **look)
+            add_flat(roofs, piece, building.height, origin, roof, feature=index)
+        return
+    if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
+        add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey, **look)
+        return
+    # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
+    pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
+    blank = windowless(building.tags)  # a chimney, a tank, a bridge's tower: no windows
+    underside = colour_bytes(building.wall_colour, 0.6)
+    if pitched is None:
+        # One block, or what is left of it where it stands partly inside a taller one (see overlaps.py).
+        for footprint, foot, top in pieces_of(building):
+            add_walls(walls, footprint, foot, top, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey, blank=blank, **look)
+            add_flat(roofs, footprint, top, origin, roof, feature=index)
+            if foot > 0.5:
+                add_flat(roofs, footprint, foot, origin, underside, up=False, feature=index)
+        return
+    if pitched.eave - building.min_height > 0.05:  # a spire starts where the part below it ends
+        under_roof = storey_height(building.tags, pitched.eave - building.min_height)  # the storeys are below the eaves
+        add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=under_roof, blank=blank, **look)
+    add_roof(walls, roofs, building, pitched, origin, feature=index)
+    if building.min_height > 0.5:
+        add_flat(roofs, building.polygon, building.min_height, origin, underside, up=False, feature=index)
+
+
 def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTRIBUTION) -> dict:
     """Write one tile's .glb and .json; return its entry for the tileset."""
     x0, y0, x1, y1 = bounds = world.tile_bounds(tx, ty)
@@ -727,46 +794,19 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
     # file, so a client can tell which building a ray or a click has hit.
     walls = MeshBuilder("building_walls", uvs=True, colours=True, features=True)
     roofs = MeshBuilder("building_roofs", colours=True, features=True)
-    for index, building in enumerate(ctx.buildings.get((tx, ty), [])):
-        if (plan := stadium.part_plan(building)) is not None:  # a stand, a field wall or a part of a ballpark (see stadium.py)
-            stadium.add_part(walls, roofs, building, plan, origin, feature=index)
-            continue
-        if roof_shape(building.tags):  # an open roof on posts, not a box (see pavilions.py)
-            add_pavilion(walls, roofs, building, origin, feature=index)
-            continue
-        if add_open_structure(ctx, walls, roofs, building, origin, feature=index):  # a bandstand or gazebo: an open roof on posts, not a box (see playgrounds.py)
-            continue
-        if is_portico(building.tags):  # an arcade under a colonnade, not a box (see porticos.py)
-            add_portico(walls, roofs, building, origin, feature=index, against=[p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon])
-            continue
-        wall = colour_bytes(building.wall_colour)
-        roof = colour_bytes(building.roof_colour)
-        storey = storey_height(building.tags, building.height - building.min_height)  # one row of windows per storey the map counts
-        if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
-            storey = storey_height(building.tags, wall_rise(building.shells) or building.height)  # the model's walls, not a stated height
-            for shell in building.shells:
-                add_shell(walls, roofs, shell, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey)
-            for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
-                add_walls(walls, piece, 0.0, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey)
-                add_flat(roofs, piece, building.height, origin, roof, feature=index)
-            continue
-        if building.tiers:  # a roof that steps, from the city's survey: a wall along each step (see tiers.py)
-            add_tiered(walls, roofs, building.tiers, origin, wall, roof, feature=index, shops=building.shops, fronts=building.fronts, storey=storey)
-            continue
-        # A gabled, hipped, ... roof from the roof tags, else None: a flat slab (see roofs.py).
-        pitched = plan_roof(building, [p for p in ctx.footprints.near(building.polygon.buffer(1.0)) if p is not building.polygon]) if building.roof else None
-        blank = windowless(building.tags)  # a chimney, a tank, a bridge's tower: no windows
-        if pitched is None:
-            add_walls(walls, building.polygon, building.min_height, building.height, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=storey, blank=blank)
-            add_flat(roofs, building.polygon, building.height, origin, roof, feature=index)
-        else:
-            if pitched.eave - building.min_height > 0.05:  # a spire starts where the part below it ends
-                under_roof = storey_height(building.tags, pitched.eave - building.min_height)  # the storeys are below the eaves
-                add_walls(walls, building.polygon, building.min_height, pitched.eave, origin, wall, feature=index, facade=True, shops=building.shops, fronts=building.fronts, storey=under_roof, blank=blank)
-            add_roof(walls, roofs, building, pitched, origin, feature=index)
-        if building.min_height > 0.5:
-            underside = colour_bytes(building.wall_colour, 0.6)
-            add_flat(roofs, building.polygon, building.min_height, origin, underside, up=False, feature=index)
+    mine = ctx.buildings.get((tx, ty), [])
+    for index, building in enumerate(mine):
+        add_building(ctx, walls, roofs, building, origin, index)
+    # Where two buildings have a surface in one plane, the later one in the data keeps it (see overlaps.py). The buildings of
+    # other tiles that reach these are drawn aside for that, so both tiles agree; not those of a tile this build does not
+    # write (a build of a few tiles round one place), whose surfaces nothing would draw.
+    places = [ctx.order[id(building)] for building in mine]
+    beside = sorted({int(j) for j in ctx.reach_tree.query([ctx.reach[place] for place in places], predicate="intersects")[1]} - set(places)) if mine else []
+    beside = [place for place in beside if ctx.homes[place] in ctx.built]
+    aside = [MeshBuilder("building_walls", uvs=True, colours=True, features=True), MeshBuilder("building_roofs", colours=True, features=True)]
+    for index, place in enumerate(beside):
+        add_building(ctx, aside[0], aside[1], ctx.scene.buildings[place], origin, index)
+    settle([walls, roofs], places, aside, beside)
 
     # Everything else that stands in the tile is listed in its data file, and
     # each vertex carries its entry's index, as for buildings.

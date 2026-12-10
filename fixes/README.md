@@ -109,6 +109,12 @@ NAVD88 from the same survey. A pier is a point tagged `bridge:support=pier` (`wi
 to tip, `length` along it). The other tags (structure, parapet, ribs above the roadway) are listed under "Road
 and rail bridges over water" in [AGENTS.md](../AGENTS.md); `fixes/bridges/` has four worked examples.
 
+A wall's look is decided by its colour (reddish is brick, cool grey-blue on a tall building is glass). Two
+kinds of wall are stated: `building:material=mirror` (OpenStreetMap's own value) draws mirror glass, and the
+project's tag `facade:style=arcade` draws a Renaissance front of tall round-arched windows over a plain ground
+storey, one arch about every 5.2 m (`facade:bay` states another width). `fixes/copley/public-library.toml` is
+the worked example, and shows how a building mapped with estimated heights is handed to the City's 3D model.
+
 ## Check a fix
 
 ```sh

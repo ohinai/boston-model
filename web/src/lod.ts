@@ -1,11 +1,15 @@
 import { type Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { boundCrowns, farCrowns } from './crowns';
+import { farWalls } from './facade';
 import { water } from './water';
 
 /*
  * Levels of detail. The pipeline writes, besides the full tiles, a much simpler model of every tile (pipeline/
- * boston_pipeline/lod.py): buildings as extruded footprints, the flat surfaces as a few large polygons, and the
- * largest trees as eight-triangle crowns. They come in files that each hold a block of tiles (a "super tile"), one
+ * boston_pipeline/lod.py): buildings as extruded footprints (but those that stand out on the skyline, which keep
+ * their real shape), the flat surfaces as a few large polygons, and the trees as cards that are turned to face the
+ * viewer and drawn as round crowns (crowns.ts).
+ * They come in files that each hold a block of tiles (a "super tile"), one
  * glTF node per tile named `cell_<tx>_<ty>`, so a block is fetched once and a tile's cell is shown or hidden alone.
  *
  * A cell is drawn only while the full tile with the same index is not: at the start, before the full tiles have
@@ -39,9 +43,11 @@ interface LodFile {
 
 /** Layers drawn with the water shader, as the full tiles' water is. */
 const WET = new Set(['lod_water']);
+/** The layer of the trees' cards, which the crown shader turns to the viewer. */
+const TREES = 'lod_trees';
 
 /**
- * The layer a cell's mesh belongs to. Not simply the mesh's name: a file holds one `lod_land` and one `lod_water` per
+ * The layer a cell's mesh belongs to. Not simply the mesh's name: a file holds one `lod_land`, `lod_water` and `lod_trees` per
  * cell, and the loader makes object names unique within a file (`lod_water`, `lod_water_1`, `lod_water_2`...), so by
  * name only one cell in each file would be water. The material keeps the name the pipeline gave it.
  */
@@ -118,6 +124,11 @@ export class Lod {
     }
   }
 
+  /** Whether a block is on its way now. */
+  get busy(): boolean {
+    return this.loading > 0;
+  }
+
   /** How many blocks within range of `focus` are still to arrive. */
   pending(focus: Vector3): number {
     let count = 0;
@@ -168,7 +179,9 @@ export class Lod {
       group.position.copy(file.origin);
       group.traverse((node) => {
         if (node instanceof Mesh) {
-          node.material = this.materialFor(layerOf(node), node.material as MeshStandardMaterial);
+          const layer = layerOf(node);
+          node.material = this.materialFor(layer, node.material as MeshStandardMaterial);
+          if (layer === TREES) boundCrowns(node.geometry);
           node.castShadow = false;
           node.receiveShadow = false;
         }
@@ -204,7 +217,10 @@ export class Lod {
     file.state = 'idle';
   }
 
-  /** One shared material per layer: vertex colours, flat shading, no facade shader and no shadows. */
+  /**
+   * One shared material per layer: vertex colours, flat shading, no shadows, and no facade shader but for the sky in the
+   * walls' glass. The trees' cards get the crown shader, tinted or not: without it they are cards.
+   */
   private materialFor(layer: string, source: MeshStandardMaterial): Material {
     let material = this.materials.get(layer);
     if (!material) {
@@ -216,6 +232,8 @@ export class Lod {
         flatShading: true, // the cells carry no normals: every face is shaded flat, as in the tiles
       });
       if (WET.has(layer)) water(material as MeshStandardMaterial);
+      else if (layer === TREES) farCrowns(material as MeshStandardMaterial);
+      else if (!this.tint) farWalls(material as MeshStandardMaterial); // glass that sends back the sky from whichever side it is seen
       this.materials.set(layer, material);
     }
     source.dispose();

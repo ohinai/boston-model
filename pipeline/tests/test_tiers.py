@@ -7,6 +7,7 @@ cityheights.footprints makes them.
 import numpy as np
 import pytest
 from shapely.geometry import Polygon, box
+from shapely.ops import polygonize, unary_union
 
 from boston_pipeline import cityheights, tiers
 from boston_pipeline.brookline import Footprint
@@ -115,10 +116,11 @@ def test_a_footprint_the_parts_do_not_cover_is_stepped_only_where_they_are():
     assert tiers.plan(BLOCK, 12.0, [(box(100, 100, 120, 120), 40.0)]) is None
 
 
-# A building in the survey whose two parts hug its outline to within a fraction of a millimetre. Cutting the footprint along them
-# leaves zero-area slivers, and two faces that share an edge key then see each other from one side only. The first version of
-# `plan` looped for ever on it (a full `build boston` ran for 30 hours); the coordinates are the real ones, to full precision,
-# because rounding them to a millimetre makes the slivers go away.
+# A building in the survey whose two parts hug its outline to within a fraction of a millimetre. Cutting the footprint exactly
+# along them leaves zero-area slivers, and two faces that share an edge key then see each other from one side only. The first
+# version of `plan` looped for ever on it (a full `build boston` ran for 30 hours); the coordinates are the real ones, to full
+# precision, because rounding them to a millimetre makes the slivers go away. `plan` cuts on a grid of a millimetre now
+# (`tiers._cut`), so it no longer makes them itself: `cut_exactly` is how it used to cut.
 HUGGED = Polygon([
     (-347.31046098293155, -2253.025738874683), (-332.1237791799649, -2238.164253374678), (-329.43344023730606, -2238.917036875966),
     (-322.9353966508352, -2246.2485073249554), (-316.374791102804, -2239.9282079820987), (-324.0249367049837, -2231.29187460721),
@@ -139,7 +141,19 @@ HUGGED_PARTS = [
 ]
 
 
-def test_parts_that_hug_the_outline_leave_slivers_and_the_planning_still_ends():
+def as_cut(monkeypatch):
+    """Leave the faces as the survey's parts cut them: no strip changes hands."""
+    monkeypatch.setattr(tiers, "_without_tongues", lambda polygon, faces, level, bare, roof: None)
+
+
+def cut_exactly(monkeypatch):
+    """Cut the footprint as `plan` did at first: exactly, slivers and all, and leave them."""
+    monkeypatch.setattr(tiers, "_cut", lambda shapes: list(polygonize(unary_union(shapes))))
+    as_cut(monkeypatch)
+
+
+def test_parts_that_hug_the_outline_leave_slivers_and_the_planning_still_ends(monkeypatch):
+    cut_exactly(monkeypatch)
     plan = tiers.plan(HUGGED, 18.7, HUGGED_PARTS)
     assert plan is not None and heights_of(plan) == [14.8, 18.7]  # the 15 m wing beside the 19 m block; the slivers join the block
     assert sum(face.area for face, _ in plan) == pytest.approx(HUGGED.area, rel=1e-3)
@@ -147,11 +161,75 @@ def test_parts_that_hug_the_outline_leave_slivers_and_the_planning_still_ends():
     assert 650 < wing < 690
 
 
-def test_two_faces_that_meet_are_neighbours_from_both_sides_even_when_slivers_share_an_edge_key():
+def test_two_faces_that_meet_are_neighbours_from_both_sides_even_when_slivers_share_an_edge_key(monkeypatch):
+    cut_exactly(monkeypatch)
     faces = [f for f, _ in tiers.plan(HUGGED, 18.7, HUGGED_PARTS)]
     near, _ = tiers._neighbours(faces)
     assert any(area < 1e-3 for area in (f.area for f in faces))  # the slivers are there
     assert all(i in near[j] for i, row in enumerate(near) for j in row)
+
+
+def test_cut_on_the_grid_the_same_building_has_no_sliver_and_no_wall_with_nothing_behind_it():
+    plan = tiers.plan(HUGGED, 18.7, HUGGED_PARTS)
+    assert heights_of(plan) == [14.8, 18.7]
+    assert sum(face.area for face, _ in plan) == pytest.approx(HUGGED.area, rel=1e-4)
+    # The wing meets the block along 18 m. Cut exactly, hairs of the block's height ran on round the wing's other sides, and
+    # 74 m of wall stood between the two roofs. (The 2 m more than 18 are where the wing has the end of the block's margin.)
+    assert 18 < steps(plan, 14.8, 18.7) < 21
+
+
+# ------------------------------------------------------------------- strips too narrow to be a roof (_without_tongues)
+
+
+def steps(plan, foot, top):
+    """How many metres of wall run from the roof at `foot` up to the roof at `top`."""
+    return sum(float(np.hypot(b[0] - a[0], b[1] - a[1])) for run in tiers.walls(plan) for a, b, low, high in run if (low, high) == (foot, top))
+
+
+def test_a_hair_of_the_buildings_height_along_a_low_part_is_part_of_the_low_roof(monkeypatch):
+    # The survey drew the low part 4 mm inside the map's south edge: nothing covers that hair, so it has the building's 40 m.
+    parts = [TOWER, (box(20, 0.004, 40, 20), 12.0)]
+    plan = tiers.plan(BLOCK, 40.0, parts)
+    assert heights_of(plan) == [12.0, 40.0]
+    assert steps(plan, 12.0, 40.0) == pytest.approx(20, abs=0.01)  # the tower's side, and no wall along the south edge
+    assert steps(plan, 0.0, 12.0) == pytest.approx(20 + 20 + 20, abs=0.01)  # the low part's three outside walls start at the ground
+    assert sum(face.area for face, height in plan if height == 12.0) == pytest.approx(400, abs=0.01)
+    as_cut(monkeypatch)  # as it was: a wall 20 m long and 28 m tall, with no thickness, on the south edge of the low roof
+    assert steps(tiers.plan(BLOCK, 40.0, parts), 12.0, 40.0) == pytest.approx(40, abs=0.01)
+
+
+def test_a_margin_the_survey_leaves_round_a_low_part_is_part_of_the_low_roof():
+    # The low part drawn 0.8 m inside the south and east edges: an L of bare ground, too narrow to be a roof of 40 m.
+    plan = tiers.plan(BLOCK, 40.0, [TOWER, (box(20, 0.8, 39.2, 20), 12.0)])
+    assert steps(plan, 12.0, 40.0) == pytest.approx(20, abs=0.01)
+    assert sum(face.area for face, height in plan if height == 12.0) == pytest.approx(400, abs=0.01)
+    # 3 m of bare ground is a wing the survey missed: it keeps the building's height.
+    plan = tiers.plan(BLOCK, 40.0, [TOWER, (box(20, 3, 40, 20), 12.0)])
+    assert sum(face.area for face, height in plan if height == 40.0) == pytest.approx(400 + 60, abs=0.01)
+
+
+def test_where_a_strip_lies_along_two_roofs_the_lower_has_the_last_of_it():
+    # The margin runs on round the tower, which has the building's height. Along the tower it stays; along the low part it is
+    # the low part's, with the last MARGIN of the tower's: a notch in the tower's foot, never a wall on the low roof.
+    plan = tiers.plan(BLOCK, 40.0, [(box(0.8, 0.8, 20, 20), 40.0), (box(20, 0.8, 40, 20), 12.0)])
+    low = unary_union([face for face, height in plan if height == 12.0])
+    assert low.contains(box(20, 0, 40, 20).buffer(-0.01)) and low.area == pytest.approx(400 + tiers.MARGIN * 0.8, abs=0.01)
+    assert steps(plan, 12.0, 40.0) == pytest.approx(19.2 + tiers.MARGIN + 0.8, abs=0.01)  # the tower's side, and round the notch
+
+
+def test_the_faces_still_share_their_edges_after_strips_have_changed_hands():
+    plan = tiers.plan(BLOCK, 40.0, [TOWER, (box(20, 0.004, 40, 20), 12.0)])
+    assert sum(face.area for face, _ in plan) == pytest.approx(BLOCK.area, abs=0.01)
+    walls = [edge for run in tiers.walls(plan) for edge in run]
+    # Every outside edge has its wall from the ground, and only the step has one that starts higher: no edge lost its neighbour.
+    assert sum(float(np.hypot(b[0] - a[0], b[1] - a[1])) for a, b, low, _ in walls if low == 0.0) == pytest.approx(BLOCK.length, abs=0.01)
+    assert sum(float(np.hypot(b[0] - a[0], b[1] - a[1])) for a, b, low, _ in walls if low > 0.0) == pytest.approx(20, abs=0.01)
+
+
+def test_faces_with_no_narrow_strip_are_left_exactly_as_they_were(monkeypatch):
+    plain = tiers.plan(BLOCK, 12.0, [PODIUM, TOWER])
+    as_cut(monkeypatch)
+    assert [(face.wkb, height) for face, height in plain] == [(face.wkb, height) for face, height in tiers.plan(BLOCK, 12.0, [PODIUM, TOWER])]
 
 
 # ------------------------------------------------------------------------------------------------------- the walls

@@ -66,6 +66,19 @@ body {
   padding: 8px;
   display: flex;
   gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px); /* on a phone the list of places gives way, not the buttons */
+}
+
+#places {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+#tools button,
+#quality {
+  flex: none;
+  white-space: nowrap;
 }
 
 select,
@@ -187,6 +200,12 @@ button:disabled {
 
 #footer a:hover {
   text-decoration: underline;
+}
+
+#fps {
+  min-width: 3.6em; /* the footer does not shuffle as the number changes */
+  font-variant-numeric: tabular-nums;
+  cursor: help; /* its title has the frame's time, triangles and picture size */
 }
 
 #attribution {
