@@ -4,9 +4,11 @@ import {
   DepthTexture,
   Float32BufferAttribute,
   FloatType,
+  LinearFilter,
   Mesh,
   NearestFilter,
   OrthographicCamera,
+  PerspectiveCamera,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
@@ -54,6 +56,21 @@ import {
  * `?depth=plain` in the address asks for that, for comparing.
  */
 
+/*
+ * Contact shading. The lights of the scene are a sun with shadows and an even light from the whole sky, and the second reaches
+ * everywhere alike: into the corner between a wall and the pavement, under a bench, behind a stoop. Without the darkening
+ * a real corner has, things look set down on the ground, not standing on it. So once the picture is drawn, its depth is read back and
+ * each pixel is darkened by how much of the sky round it is hidden by what stands near (screen-space ambient occlusion).
+ *
+ * It is worked out at half the picture's width and height, from 12 points on a spiral round each pixel within RADIUS metres,
+ * and spread over the full picture with a blur that does not cross from one surface to another behind it. A pixel is as dark
+ * as the sky it cannot see, up to STRENGTH, less on sunlit ground than in shade (the sun is not hidden with the sky), and not at all beyond FAR metres, where RADIUS is a pixel or two.
+ * It costs two small passes a frame, and is off at the viewer's fastest setting and with `?contact=0` in the address.
+ */
+const RADIUS = 1.1;
+const STRENGTH = 0.75;
+const FAR = 160;
+
 const SAMPLES = 8;
 const SAMPLES_LARGE = 4; // for a picture of more than LARGE pixels
 const LARGE = 4_200_000;
@@ -81,13 +98,20 @@ export class Frame {
   private readonly screen = new Scene();
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new Vector2();
+  private readonly shade?: WebGLRenderTarget;
+  private readonly shading?: ShaderMaterial;
+  private readonly copying?: ShaderMaterial;
+  private readonly passes = new Scene();
+  private readonly allowed = new URLSearchParams(window.location.search).get('contact') !== '0';
+  /** Whether corners and what stands on the ground are darkened (the viewer's performance setting). */
+  contact = true;
   private readonly samplesAsked = Number(new URLSearchParams(window.location.search).get('samples'));
   /** The most samples a pixel may hold: the viewer's performance setting (quality.ts). */
   private limit = SAMPLES;
 
   constructor(private readonly renderer: WebGLRenderer, deep: boolean) {
     this.deep = deep && renderer.capabilities.reversedDepthBuffer;
-    renderer.info.autoReset = false; // a frame is two renders here: count them as one (see draw)
+    renderer.info.autoReset = false; // a frame is several renders here: count them as one (see draw)
     if (!this.deep) return;
     renderer.getDrawingBufferSize(this.size);
     this.target = new WebGLRenderTarget(this.size.x, this.size.y, {
@@ -98,7 +122,7 @@ export class Frame {
       magFilter: NearestFilter,
       samples: this.samples(),
       depthTexture: new DepthTexture(this.size.x, this.size.y, FloatType), // its type is what makes the depth buffer 32-bit float
-      resolveDepthBuffer: false, // nothing reads the depth afterwards
+      resolveDepthBuffer: true, // the contact shading reads it
     });
     // Materials tone-map and write sRGB into this picture, as they do on the canvas (see above).
     (this.target as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
@@ -106,25 +130,108 @@ export class Frame {
     const triangle = new BufferGeometry();
     triangle.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     triangle.setAttribute('uv', new Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
-    const copy = new ShaderMaterial({
-      uniforms: { picture: { value: this.target.texture } },
-      vertexShader: /* glsl */ `
+    const plain = { depthTest: false, depthWrite: false, toneMapped: false, fog: false };
+    const vertexShader = /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }`;
+    // The distance straight ahead, in metres, of what a depth says: reversed, 1 at the near plane and 0 at the far one.
+    const ahead = /* glsl */ `
+      uniform highp sampler2D depth;
+      uniform vec2 planes;   // near, far
+      float ahead(vec2 at) {
+        float d = texture2D(depth, at).r;
+        return planes.x * planes.y / (planes.x + d * (planes.y - planes.x));
+      }`;
+    this.shade = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+    const shading = (this.shading = new ShaderMaterial({
+      uniforms: {
+        depth: { value: this.target.depthTexture },
+        planes: { value: new Vector2() },
+        lens: { value: new Vector2() }, // half the view's width and height at one metre
+        texel: { value: new Vector2() },
+      },
+      vertexShader,
+      fragmentShader: /* glsl */ `
         varying vec2 vUv;
+        uniform vec2 lens;
+        uniform vec2 texel;
+        ${ahead}
+        // A half-size pixel's middle lies on the corner of four full ones: always take the same one of them, and its own place.
+        vec3 place(vec2 at) {
+          at = (floor(at / texel + 0.25) + 0.5) * texel;
+          float z = ahead(at);
+          return vec3((at * 2.0 - 1.0) * lens * z, -z);
+        }
         void main() {
-          vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
+          vec3 p = place(vUv);
+          float fade = 1.0 - smoothstep(${(FAR * 0.55).toFixed(1)}, ${FAR.toFixed(1)}, -p.z);
+          if (fade <= 0.0) { gl_FragColor = vec4(1.0); return; }
+          // The surface here, from whichever neighbours lie on it: the nearer in depth of each pair.
+          vec3 r = place(vUv + vec2(texel.x, 0.0)) - p, l = p - place(vUv - vec2(texel.x, 0.0));
+          vec3 u = place(vUv + vec2(0.0, texel.y)) - p, d = p - place(vUv - vec2(0.0, texel.y));
+          vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+          float reach = min(${RADIUS.toFixed(2)} / -p.z, 0.35);        // the radius seen from here, at one metre
+          float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+          float hidden = 0.0;
+          for (int i = 0; i < 12; i++) {
+            float share = (float(i) + 0.5) / 12.0;
+            float angle = turn + share * 6.2831853 * 5.0;
+            vec2 at = vUv + vec2(cos(angle), sin(angle)) * share * reach / (2.0 * lens);
+            vec3 v = place(at) - p;
+            float far = dot(v, v);
+            float rise = dot(v, n) - 0.012 - 0.0025 * -p.z;           // how far the point stands out of the surface
+            float close = max(0.0, 1.0 - far / ${(RADIUS * RADIUS * 1.4).toFixed(3)});
+            hidden += close * max(0.0, rise) / sqrt(far + 0.0004);
+          }
+          gl_FragColor = vec4(vec3(1.0 - fade * clamp(hidden * 2.6 / 12.0, 0.0, 1.0)), 1.0);
         }`,
+      ...plain,
+    }));
+    const copy = (this.copying = new ShaderMaterial({
+      uniforms: {
+        picture: { value: this.target.texture },
+        depth: { value: this.target.depthTexture },
+        shade: { value: this.shade.texture },
+        planes: { value: new Vector2() },
+        texel: { value: new Vector2() },
+        strength: { value: 0 },
+      },
+      vertexShader,
       fragmentShader: /* glsl */ `
         uniform sampler2D picture;
+        uniform sampler2D shade;
+        uniform vec2 texel;
+        uniform float strength;
         varying vec2 vUv;
+        ${ahead}
         void main() {
-          gl_FragColor = vec4(texture2D(picture, vUv).rgb, 1.0);
+          vec3 colour = texture2D(picture, vUv).rgb;
+          if (strength > 0.0) {
+            float here = ahead(vUv);
+            if (here < ${FAR.toFixed(1)}) {
+              // 4 by 4 half-size pixels: as many as the turn of the spiral takes to come round.
+              float sum = 0.0, weight = 0.0001;
+              for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+                vec2 at = vUv + (vec2(float(i), float(j)) - 1.5) * texel;
+                float w = 1.0 / (0.02 + abs(ahead(at) - here) / here);
+                sum += texture2D(shade, at).r * w;
+                weight += w;
+              }
+              // The picture is as the screen shows it, so this darkens a bright, sunlit surface less than a shaded one.
+              float bright = dot(colour, vec3(0.3, 0.6, 0.1));
+              colour *= 1.0 - (1.0 - sum / weight) * strength * (1.0 - 0.45 * smoothstep(0.35, 0.85, bright));
+            }
+          }
+          gl_FragColor = vec4(colour, 1.0);
         }`,
-      depthTest: false,
-      depthWrite: false,
-      toneMapped: false,
-      fog: false,
-    });
+      ...plain,
+    }));
+    const pass = new Mesh(triangle, shading);
+    pass.frustumCulled = false;
+    this.passes.add(pass);
     const picture = new Mesh(triangle, copy);
     picture.frustumCulled = false;
     this.screen.add(picture);
@@ -140,6 +247,7 @@ export class Frame {
       this.target.dispose(); // its buffers are made again, with that many samples, the next time it is drawn into
     }
     this.target.setSize(this.size.x, this.size.y);
+    this.shade!.setSize(Math.ceil(this.size.x / 2), Math.ceil(this.size.y / 2));
   }
 
   /** Hold at most `limit` samples a pixel from now on (`?samples=<n>` in the address still decides, if it is there). */
@@ -160,7 +268,7 @@ export class Frame {
     return Math.min(wanted, this.renderer.capabilities.maxSamples);
   }
 
-  /** Draw the scene to the canvas. `renderer.info.render` afterwards counts this frame (with the one triangle of the copy). */
+  /** Draw the scene to the canvas. `renderer.info.render` afterwards counts this frame (with the triangles of the contact shading and of the copy). */
   draw(scene: Scene, camera: Camera): void {
     this.renderer.info.reset();
     if (!this.target) {
@@ -169,6 +277,19 @@ export class Frame {
     }
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
+    const copy = this.copying!.uniforms;
+    const contact = this.contact && this.allowed && camera instanceof PerspectiveCamera;
+    copy.strength.value = contact ? STRENGTH : 0;
+    if (contact) {
+      const shading = this.shading!.uniforms;
+      const up = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
+      for (const uniforms of [copy, shading]) uniforms.planes.value.set(camera.near, camera.far);
+      shading.lens.value.set(up * camera.aspect, up);
+      shading.texel.value.set(1 / this.size.x, 1 / this.size.y);
+      copy.texel.value.set(1 / this.shade!.width, 1 / this.shade!.height);
+      this.renderer.setRenderTarget(this.shade!);
+      this.renderer.render(this.passes, this.lens);
+    }
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.screen, this.lens);
   }

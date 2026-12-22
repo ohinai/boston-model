@@ -19,8 +19,9 @@ import zlib
 
 import numpy as np
 import shapely
+from shapely.affinity import rotate
 from shapely.geometry import Point as ShapelyPoint
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 
 from .features import parse_number, polygons_of
 from .mesh import MeshBuilder, add_flat, colour_bytes, srgb_to_linear, triangulate
@@ -55,6 +56,9 @@ BED_BLOOMING = 6
 MULCH = "#5a4837"
 MULCH_LINEAR = np.array(srgb_to_linear(MULCH))
 MULCH_LIFT = 0.03  # a ring lies this far above the lawn, so the two never fight over the same pixel
+PIT = (1.2, 1.9)  # metres across and along the street: the City's usual tree pit is about 3 by 6 feet, most a little wider
+PIT_LIFT = 0.02
+PIT_GROWS = 2.6  # metres wider and longer for every metre of trunk radius over 0.2: the foot of an old elm is wider than a young tree's pit
 MULCH_SIDES = 3  # quad_segs of the ring's outline: 12 sides
 # Ring radius in metres: this much, plus this much per metre of trunk radius, within these limits. A tree
 # with no trunk size is taken to have a 12 cm trunk radius (a 75 cm girth).
@@ -175,12 +179,27 @@ def add_bed_planting(builder: MeshBuilder, polygon: Polygon, z: float, origin, i
     add_patchy(builder, polygon, z, origin, bed_colour(ident), BED_CELL)
 
 
+def _trunk_radius(tags: dict) -> float:
+    girth = parse_number(tags.get("circumference"))
+    return girth / (2 * math.pi) if girth and girth > 0 else MULCH_TRUNK_DEFAULT
+
+
 def mulch_radius(tags: dict) -> float:
     """How far a mulch ring reaches from the trunk: wider for a thicker trunk (`circumference`, metres)."""
     base, per_metre, (low, high) = MULCH_RADIUS
-    girth = parse_number(tags.get("circumference"))
-    trunk = girth / (2 * math.pi) if girth and girth > 0 else MULCH_TRUNK_DEFAULT
+    trunk = _trunk_radius(tags)
     return min(max(base + per_metre * trunk, low), high)
+
+
+def add_pit(builder: MeshBuilder, x: float, y: float, heading: float, origin, within, tags: dict | None = None) -> None:
+    """The square of open soil a street tree stands in, its long side along the street (`heading`, degrees), cut to `within`, the
+    paving round it. Every tree in a sidewalk has one; how large it is is not in the data, but an old tree's is cut back as it grows."""
+    more = PIT_GROWS * max(0.0, _trunk_radius(tags or {}) - 0.2)
+    wide, long = (PIT[0] + more) / 2, (PIT[1] + more) / 2
+    pit = rotate(box(x - wide, y - long, x + wide, y + long), -heading, origin=(x, y))
+    for piece in polygons_of(pit.intersection(within)):
+        if piece.area >= MIN_MULCH:
+            add_flat(builder, piece, PIT_LIFT, origin, colour_bytes(MULCH))
 
 
 def add_mulch(builder: MeshBuilder, x: float, y: float, radius: float, origin, within=None) -> None:

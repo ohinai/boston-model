@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { boundCrowns, farCrowns } from './crowns';
 import { farWalls } from './facade';
 import { water } from './water';
+import { fitTerrain } from './terrain';
 
 /*
  * Levels of detail. The pipeline writes, besides the full tiles, a much simpler model of every tile (pipeline/
@@ -80,7 +81,7 @@ export class Lod {
   constructor(
     tileset: LodTiles,
     base: URL,
-    tileSize: number,
+    private readonly tileSize: number,
     private readonly scene: Scene,
     private readonly tint = false,
   ) {
@@ -177,9 +178,11 @@ export class Lod {
       const gltf = await this.loader.parseAsync(bytes, '');
       const group = gltf.scene;
       group.position.copy(file.origin);
+      group.updateMatrixWorld(true);
       group.traverse((node) => {
         if (node instanceof Mesh) {
           const layer = layerOf(node);
+          fitTerrain(node.geometry, layer, new Vector3().setFromMatrixPosition(node.matrixWorld), this.tileSize);
           node.material = this.materialFor(layer, node.material as MeshStandardMaterial);
           if (layer === TREES) boundCrowns(node.geometry);
           node.castShadow = false;

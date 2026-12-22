@@ -119,7 +119,7 @@ FAR_DECK = "#77736b"  # the far-view copy: one colour for the whole deck
 # Colours of the path covers a sidewalk on a bridge may have (tiles.COVERS["paths"]; kept here because tiles.py imports this module).
 PATH_COLOURS = {
     "wood": "#8b7f6b", "brick": "#946f5f", "sett": "#94908a", "metal": "#7f8386", "paving_stones": "#b3ada3",
-    "concrete": "#bdb9b0", "gravel": "#b3a688", "sand": "#cdbb93", "dirt": "#9c8566", "asphalt": "#857d70", "paved": "#b9b4a8",
+    "concrete": "#bdb9b0", "gravel": "#b3a688", "sand": "#cdbb93", "dirt": "#9c8566", "asphalt": "#857d70", "paved": "#b9b4a8", "sidewalk": "#a8a49c",
 }
 
 

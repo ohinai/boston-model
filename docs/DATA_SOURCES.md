@@ -124,7 +124,11 @@ this page in the same pull request.
 - **Used for:** checking the model against a leaf-on photograph: whether a tree
   crown exists and how wide it is, and the colour of surfaces. The `audit`
   command draws the model on it and finds tree canopy from its near-infrared
-  band (see [ARCHITECTURE.md](ARCHITECTURE.md)). It is not built into the tiles.
+  band (see [ARCHITECTURE.md](ARCHITECTURE.md)). And, since December 2026,
+  telling green ground from paving wherever the map has nothing: `boston-pipeline
+  landcover boston` reads the near-infrared and red bands at one pixel a metre and
+  writes one bit for every 2 m square to `measured/ground_green.npz`, from which
+  the build draws back yards and front gardens (`landcover.py`, `yards.py`).
 - **What:** National Agriculture Imagery Program, 0.3 m, acquired 7 July 2023,
   four bands. The service gives natural colour, false colour and a vegetation
   index through its `renderingRule`. Only this one acquisition is served for
@@ -136,7 +140,7 @@ this page in the same pull request.
   model with no reprojection.
 - **Caveats:** tall things lean a few metres away from the camera. Shadows can
   be mistaken for crowns, so work out which way they fall in each picture
-  before judging. A tree planted since 2023 is not in it. Tree heights cannot
+  before judging. A crown over a paved yard reads as green ground. A tree planted since 2023 is not in it. Tree heights cannot
   be read from it.
 
 ### MassGIS aerial imagery

@@ -35,7 +35,7 @@ SHOP_NONE, SHOP_FRONT, SHOP_RAISED = 0, 1, 2
 # arches plus one: the shader draws no storeys in it (the shares of the height are its own) and must know where the last arch is.
 SHOP_STYLED = 3
 ARCADE_END = 0.65  # web/src/facade.ts has the same number
-STYLE_MIRROR, STYLE_ARCADE = 2, 3  # 1 is a ballpark's outside wall (stadium.py), written the old way (FACADE_STYLE_STRIDE)
+STYLE_MIRROR, STYLE_ARCADE, STYLE_CLAPBOARD = 2, 3, 4  # 1 is a ballpark's outside wall (stadium.py), written the old way (FACADE_STYLE_STRIDE)
 FRONT_TOLERANCE = 1.0  # metres: a place's anchor on the outline belongs to a wall that this near
 MODEL_FRONT_TOLERANCE = 2.5  # the same for a face of the City's 3D model, which stands a little off the map's outline
 SEED_STRIDE = 256.0
@@ -260,6 +260,11 @@ def shop_walls(a, b, fronts, tolerance: float = FRONT_TOLERANCE) -> np.ndarray:
     return near.any(axis=1)
 
 
+def blank_u(style: int) -> float:
+    """The u of a wall with no bays: 0, or for a wall with a style of its own the number that says it (SHOP_STYLED)."""
+    return -(1 + (style - STYLE_MIRROR) + FACADE_SEEDS * SHOP_STYLED) * SEED_STRIDE if style >= STYLE_MIRROR else 0.0
+
+
 def facade_u(
     a: np.ndarray, length: np.ndarray, bays: np.ndarray, raised: bool = False, style: int = 0, shops=None
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -281,7 +286,7 @@ def facade_u(
     `shops` says: state SHOP_STYLED, with the style where the seed is (see SHOP_STYLED).
     """
     if style >= STYLE_MIRROR:
-        seeds = np.full(len(length), -(1 + (style - STYLE_MIRROR) + FACADE_SEEDS * SHOP_STYLED) * SEED_STRIDE)
+        seeds = np.full(len(length), blank_u(style))
     elif shops is not None and style == 0:
         state = np.where(raised, SHOP_RAISED, np.where(shops, SHOP_FRONT, SHOP_NONE))
         seeds = -(1 + facade_seeds(a) + FACADE_SEEDS * state) * SEED_STRIDE

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from shapely.geometry import box
 
-from . import assessor, brookline, city3d, cityheights, crowns, fixes, inventory, lidar, lookup, osm, world
+from . import assessor, brookline, city3d, cityheights, crowns, fixes, inventory, landcover, lidar, lookup, osm, world
 from .features import Scene, building_height, classify
 from .tiles import build, sea_polygons
 
@@ -46,7 +46,7 @@ def _trees_path(name: str) -> Path:
     return ROOT / "data" / "raw" / name / "trees.json"
 
 
-EXTRA_SOURCES = ("brookline", "city_heights", "city3d", "assessor", "lidar")  # what an area's `extra_sources` in areas.toml may list
+EXTRA_SOURCES = ("brookline", "city_heights", "city3d", "assessor", "lidar", "landcover")  # what an area's `extra_sources` in areas.toml may list
 
 
 def _extra_sources(area: dict) -> list[str]:
@@ -159,6 +159,8 @@ def _scene(name: str, measured: bool = True) -> tuple[Scene, dict, fixes.Applied
         payload["lidar_rows"] = len(table)
         # Crown widths, after the heights: a crown is held against the tree's height (crowns.apply).
         payload["lidar_crowns"] = crowns.apply(scene.trees, crowns.read(MEASURED / crowns.TABLE), fixed_crowns)
+    if "landcover" in _extra_sources(_area(name)):
+        scene.green = landcover.Green.read(MEASURED / landcover.TABLE)  # which of the ground between the buildings is green (yards.py)
     return scene, payload, applied
 
 
@@ -176,6 +178,15 @@ def cmd_fetch(args) -> None:
         assessor.fetch(bounds, _raw_path(args.area).parent, force=args.force)
     if "city3d" in _extra_sources(_area(args.area)):
         city3d.fetch(tuple(_area(args.area)["bbox"]), _city3d_dir(), args.area, force=args.force)  # the area's own box, not the tiles' rounded one
+
+
+def cmd_landcover(args) -> None:
+    tiles = world.tiles_covering(tuple(_area(args.area)["bbox"]))
+    bounds = landcover.area_bounds(tiles)
+    print(f"measuring what grows between the buildings of {args.area} from {landcover.SURVEY} ...")
+    table = landcover.measure(bounds, Path(args.folder), force=args.force)
+    landcover.write(MEASURED / landcover.TABLE, table, bounds)
+    print(f"{table.mean():.0%} of the area is green; written to measured/{landcover.TABLE}")
 
 
 def _tiles_around(tiles: list[tuple[int, int]], lat: float, lon: float, size: float) -> list[tuple[int, int]]:
@@ -502,6 +513,12 @@ def main(argv: list[str] | None = None) -> None:
     measure.add_argument("--no-crowns", action="store_true", help="measure heights only: leave the crown widths (a second reading of the tiles) and their table alone")
     measure.add_argument("--details", help="also write every measurement, and every reason for setting one aside, to this JSON file")
     measure.set_defaults(run=cmd_lidar)
+
+    cover = commands.add_parser("landcover", help="measure which ground is green from the USGS NAIP aerial survey into measured/ (needs Pillow, in the dev extra)")
+    cover.add_argument("area")
+    cover.add_argument("--folder", default=ROOT / "data" / "landcover", help="where the pictures are kept (default: data/landcover)")
+    cover.add_argument("--force", action="store_true", help="download the pictures again")
+    cover.set_defaults(run=cmd_landcover)
 
     commands.add_parser("info", help="print the world frame and areas").set_defaults(run=cmd_info)
     args = parser.parse_args(argv)

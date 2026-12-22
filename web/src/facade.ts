@@ -1,4 +1,5 @@
 import type { MeshStandardMaterial } from 'three';
+import { LAWN_LIGHT, noiseMap, surfaceDetail } from './surfaces';
 
 /*
  * Building facades, drawn by one fragment shader. Walls carry no textures: their UVs count facade
@@ -63,6 +64,9 @@ const FACADE_SKY = /* glsl */ `
 `;
 
 const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
+  uniform sampler2D uMasonry;
+  varying vec2 vEntryBay;
+  uniform bool uSurfaceDetail;
   const float BAY = 3.0;     // metres per u (mesh.py BAY_WIDTH)
   const float STOREY = 3.5;  // metres per v (mesh.py FLOOR_HEIGHT)
 
@@ -72,6 +76,8 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
   bool fRaised;     // the wall starts above the ground, on a podium: no shop front, no base course
   bool fSaid;       // the wall says whether it has a shop front (the whole part of u is negative)
   bool fShops;      // ... and it has one
+  bool fLap;        // the wall says it is clapboard (mesh.py STYLE_CLAPBOARD)
+  bool fLow;        // this pixel is at the foot of the building, not of a wall that stands on a lower roof
   vec3 fView;       // the view direction in the wall's axes: along the wall, up, out of the wall
   float fSky;       // how far above the horizon the view reflects (-1 to 1)
 
@@ -142,6 +148,14 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     }
     bars = mix(0.12, clamp(bars, 0.0, 1.0), fine);
     vec3 pane = fInterior(id, lit);
+    // Partly lowered shades behind the sash, with a narrow shadow at the rail.
+    if (sash < 2.5) {
+      float drop = fHash(id * 1.79 + 7.2);
+      float edge = 1.0 - 0.64 * smoothstep(0.54, 1.0, drop);
+      float blind = fCover(q.y, edge, 1.0, qw.y) * fine;
+      pane = mix(pane, vec3(0.24,0.216,0.174), blind * 0.73);
+      pane *= 1.0 - 0.38 * fCover(q.y, edge - 0.028, edge, qw.y) * fine;
+    }
     float glass = opening * onGlass * (1.0 - bars);
     fGlass = glass;
     fEmit = fReflection(f0, id, vec3(1.0)) * glass;
@@ -155,13 +169,37 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
   }
 
   // The wall itself: courses of brick, or blocks of stone (with a heavier bed joint on a ground floor of stone).
+  // Painted boards lapped down the wall, a hand's breadth of each showing: the lower edge of one throws a line of shade on the next.
+  vec3 fBoards(vec3 base, vec2 f, vec2 id, vec2 fw, float seed) {
+    float boards = 28.0;
+    float y = f.y * boards;
+    float w = fw.y * boards;
+    float seen = 1.0 - smoothstep(0.35, 0.8, w);
+    float row = floor(y) + id.y * boards;
+    float at = fract(y);
+    float shade = fBand(at, 0.88, 1.0, w);          // under the lap of the board above
+    float face = mix(0.90, 1.05, at) * mix(0.965, 1.03, fHash(vec2(row, seed * 9.1)));
+    float butt = fBand(fract(f.x * 0.75 + fHash(vec2(row, 3.7))), 0.0, 0.004, fw.x) * 0.3;   // where two lengths meet
+    return base * mix(0.93, face * (1.0 - 0.50 * shade) * (1.0 - butt), seen);
+  }
+
   vec3 fCourses(vec3 base, vec2 f, vec2 id, vec2 fw, float seed, bool brick, bool ground) {
+    if (fLap) return fBoards(base, f, id, fw, seed);
+    bool hill = brick && vEntryBay.y > 0.99;
+    float kiln = hill ? fHash(vec2(seed*23.0, 3.2)) : 0.5;
     float courses = brick ? 46.0 : 9.0;
     float perBay = brick ? 15.0 : 3.0;
     float bed = brick ? 0.16 : (ground ? 0.16 : 0.07);
+    if (hill) {
+      courses = kiln < 0.32 ? 42.0 : (kiln > 0.73 ? 50.0 : 46.0);
+      bed = mix(0.115,0.188,seed);
+    }
     float head = brick ? 0.07 : 0.025;
     float cy = f.y * courses;
     float rowIndex = floor(cy);
+    // Common bond has a course of short headers every sixth row.
+    bool headers = hill && kiln < 0.58 && mod(rowIndex+id.y*courses,6.0)<1.0;
+    if (headers) perBay *= 2.0;
     float cx = f.x * perBay + 0.5 * mod(rowIndex, 2.0);
     vec2 blockId = vec2(floor(cx), rowIndex) + id * vec2(perBay, courses);
     vec2 bf = vec2(fract(cx), fract(cy));
@@ -180,9 +218,20 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     tone = mix(vec3(1.0), tone, visX);
     vec3 block = base * (brick ? 0.84 : 1.0) * tone;
     vec3 mortar = brick ? fMortar(base) : base * 0.78;
+    if (hill) {
+      vec3 fired = mix(vec3(0.76,0.69,0.78),vec3(1.21,1.06,0.91),kiln);
+      float batchTone = fHash(floor(blockId/vec2(perBay*0.6,9.0))+seed);
+      block *= mix(vec3(1.0),fired*mix(0.91,1.09,batchTone),fVary);
+      if (headers) block *= mix(1.0,0.77,visX);
+      mortar *= mix(1.0,mix(0.58,1.16,seed),fVary);
+    }
     vec3 wall = mix(block, mortar, joints);
     // A cell's tone drifts a little from one bay to the next.
     wall *= mix(1.0, mix(0.95, 1.05, fHash(id + seed)), fVary);
+    // Rain streaks below projecting sills, fading out before the next opening.
+    float run = abs(abs(f.x - 0.5) - 0.205);
+    float stain = (1.0 - smoothstep(0.0, 0.052 + fw.x, run)) * visY * fVary;
+    wall *= 1.0 - stain * smoothstep(0.78, 1.0, f.y) * 0.18;
     return wall;
   }
 
@@ -210,9 +259,11 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     float seed3 = fHash(vec2(seed * 5.3, 8.7));
 
     vec3 wall = fCourses(base, f, id, fw, seed, brick, ground);
+    if (ground && vEntryBay.y > 0.99 && abs(id.x + 0.5 - vEntryBay.x) < 0.56) return wall;
 
     // Trim: pale limestone round brick, a moulded surround on stone.
     vec3 trim = brick ? vec3(0.46, 0.44, 0.40) : base * 1.14;
+    if (fLap) trim = seed3 < 0.72 ? vec3(0.66, 0.655, 0.63) : mix(base * 0.42, vec3(0.05, 0.075, 0.065), 0.45);   // white, or a dark paint
     float trimVis = 1.0 - smoothstep(0.08, 0.22, max(fw.x, fw.y));
 
     vec2 lo = vec2(0.31, ground ? 0.14 : 0.24);
@@ -221,6 +272,12 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     float lit = 0.0;
     vec3 frame = seed3 < 0.7 ? vec3(0.50, 0.49, 0.46) : vec3(0.05, 0.055, 0.05);
     if (topRow) hi.y = 0.74;
+    if (fLap) {
+      sash = 0.0;
+      frame = vec3(0.62, 0.62, 0.60);
+      float corner = fBox(vec2(id.x + f.x, f.y), vec2(0.0, -0.1), vec2(0.045, 1.1), fw) * step(0.0, id.x);
+      wall = mix(wall, trim * 0.96, corner * trimVis);
+    }
     bool shop = fShopFront(ground, brick, seed);
     float fascia = 0.0;
     vec3 fasciaColour = vec3(0.0);
@@ -243,7 +300,7 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
       float lintel = fBox(f, vec2(lo.x - 0.05, hi.y), vec2(hi.x + 0.05, hi.y + 0.055), fw);
       float sill = fBox(f, vec2(lo.x - 0.045, lo.y - 0.04), vec2(hi.x + 0.045, lo.y), fw);
       float shadow = fBox(f, vec2(lo.x - 0.03, lo.y - 0.10), vec2(hi.x + 0.03, lo.y - 0.04), fw);
-      wall *= 1.0 - 0.28 * shadow * trimVis;
+      wall *= 1.0 - 0.42 * shadow * trimVis;
       wall = mix(wall, trim, clamp(lintel + sill, 0.0, 1.0) * trimVis);
       if (!brick) {
         float around = fBox(f, lo - vec2(0.045, 0.035), hi + vec2(0.045, 0.0), fw);
@@ -251,12 +308,31 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
       }
     }
     vec3 jamb = brick ? base * 0.9 : trim * 0.9;
-    vec3 colour = fWindow(wall, jamb, frame, f, id, fw, lo, hi, (brick || shop) ? 0.11 : 0.22, sash, fine, 0.10, lit);
+    // A recessed, glazed door in the first bay of a mapped shop front and
+    // every fourth bay thereafter. This is decorative, like the shop windows.
+    bool door = shop && fShops && mod(id.x, 4.0) < 0.5;
+    if (door) {
+      lo = vec2(0.19, 0.018);
+      hi = vec2(0.81, 0.70);
+      frame = vec3(0.054,0.047,0.037);
+      jamb = trim * 0.54;
+    }
+    float recess = door ? 0.38 : ((brick || shop) ? 0.11 : (fLap ? 0.05 : 0.22));
+    vec3 colour = fWindow(wall, jamb, frame, f, id, fw, lo, hi, recess, sash, fine, 0.10, lit);
+    if (door) {
+      vec2 g = f - clamp(fView.xy / max(fView.z, 0.25) * recess / vec2(BAY, STOREY), -0.25, 0.25) * fine;
+      float pull = fCover(abs(g.x - 0.5), 0.028, 0.044, fw.x) * fCover(g.y, 0.22, 0.36, fw.y);
+      colour = mix(colour, vec3(0.59,0.42,0.19), pull * fine * fBox(f,lo,hi,fw));
+    }
 
     // The base course and the cornice.
-    if (ground) {
+    if (ground && !door && (!fLap || fLow)) {
       float plinth = fCover(f.y, 0.0, 0.085, fw.y);
-      colour = mix(colour, base * 0.5 + vec3(0.025), plinth * trimVis);
+      vec3 stone = mix(base, vec3(dot(base, vec3(0.333))), 0.55);
+      stone *= 0.58 + 0.38 * smoothstep(0.0, 0.082, f.y);
+      stone += vec3(0.055) * fCover(f.y, 0.072, 0.085, fw.y);
+      if (fLap) stone = vec3(0.21, 0.20, 0.185) * (0.7 + 0.3 * smoothstep(0.0, 0.08, f.y));
+      colour = mix(colour, stone, plinth * trimVis);
     }
     float cornice = fCover(topDist, 0.0, brick ? 0.10 : 0.14, fw.y) * step(0.0, 8.0 - topDist);
     float eaves = fCover(topDist, brick ? 0.10 : 0.14, brick ? 0.16 : 0.22, fw.y) * step(0.0, 8.0 - topDist);
@@ -553,14 +629,54 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     return colour;
   }
 
+  // Rain, soot and patching: how much lighter or darker a wall is at a place.
+  float fWeather(vec3 pos) {
+    vec2 uv = vec2(dot(pos.xz, vec2(0.78, 0.63)), pos.y);
+    float stone = texture2D(uMasonry, uv / 7.4).r - 0.5;
+    float streak = texture2D(uMasonry, uv / vec2(82.0, 460.0)).g - 0.5;
+    float damp = fRaised ? 0.0 : 1.0 - smoothstep(0.0, 1.1, pos.y);
+    return (fLap ? 0.10 : 0.26) * stone + 0.15 * streak - 0.32 * damp;
+  }
+
+  // A wall with no windows: a flank too short for a bay, the triangle under a gable, a chimney. It has no u of its own, so its
+  // courses are laid along whichever axis of the ground it runs nearer to, and they meet its neighbours' at the corner.
+  vec3 fBare(vec3 base, vec3 pos, vec3 N, float floors, float v) {
+    float ratio = base.r / max(base.g, 0.002);
+    bool brick = !fLap && ratio > 1.6;
+    vec3 far = brick ? mix(base * 0.84, fMortar(base), 0.22) : base * (fLap ? 0.93 : 1.0);
+    if (!uSurfaceDetail || (!brick && !fLap && floors < 0.5)) return far;   // a concrete stack or a steel tank stays smooth
+    vec3 n = N * mat3(viewMatrix);
+    vec2 cell = vec2((abs(n.z) > abs(n.x) ? pos.x : pos.z) / BAY, floors > 0.5 ? v : pos.y / STOREY);
+    vec2 fw = fwidth(cell) + 1e-5;
+    float detail = 1.0 - smoothstep(0.10, 0.40, max(fw.x, fw.y));
+    if (detail < 0.004) return far;
+    vec3 near = fCourses(base, fract(cell), floor(cell), min(fw, vec2(1.0)), 0.5, brick, false);
+    return mix(far, near, detail) * (1.0 + detail * fWeather(pos));
+  }
+
   vec3 facadeColour(vec3 base) {
     vec2 raw = vUv;
+    if (raw.y < -100.0) {
+      // The exposed foundation has its own coursed stone and cap.
+      vec2 stone = vec2(raw.x, -raw.y - 256.0);
+      fEmit = vec3(0.0);
+      fGlass = 0.0;
+      vec2 grid = stone / vec2(0.72,0.27);
+      vec2 w = max(fwidth(grid),vec2(0.0001));
+      grid.x += 0.5 * mod(floor(grid.y),2.0);
+      vec2 joint = smoothstep(vec2(0.0),w+vec2(0.015,0.038),abs(fract(grid+0.5)-0.5));
+      float tone = fHash(floor(grid));
+      vec3 granite = mix(vec3(0.165,0.146,0.132),base,0.25);
+      granite *= 0.84 + 0.32*tone + 0.28*(texture2D(uMasonry,stone/5.0).r-0.5);
+      return granite * (0.58+0.42*min(joint.x,joint.y)) * (stone.y < 0.11 ? 1.25 : 1.0);
+    }
     vec2 fw = fwidth(raw) + 1e-5;
     float floors = floor(raw.y / 64.0 + 0.004);   // the number of storeys in this wall; 0 if not known
     float v = raw.y - 64.0 * floors;              // storeys up the wall
     float wallSeed = floor((raw.x + 0.5) / 256.0);
     fSaid = wallSeed < -0.5;                      // a negative whole part: the wall states whether it has shops (mesh.py SHOP_NONE)
     fShops = false;
+    fLap = false;
     float special = 0.0;
     if (fSaid) {
       float code = -wallSeed - 1.0;               // seed + 4 * state
@@ -594,9 +710,15 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     float shade = (fRaised || floors < 0.5) ? 1.0 : mix(0.84, 1.0, smoothstep(0.0, 1.6, v));
 
     bool mirror = special > 1.5 && special < 2.5;
+    fLap = special > 3.5 && special < 4.5;
+    vec3 pos = cameraPosition - vViewPosition * mat3(viewMatrix);
+    fLow = pos.y < 0.6;
     bool arcade = special > 2.5 && special < 3.5 && floors > 0.5;   // an arcade's 'floors' is its arches plus one (mesh.py ARCADE_END)
-    if (fw.x < 2e-5) {   // a wall too short for a bay stays blank: plain wall, or plain mirror
-      if (!mirror) return base * shade;
+    // A wall too short for a bay has one u all along it: no windows. (The u of a wall with a style of its own is a large number,
+    // which the interpolation of a constant can miss by its last bit: hence the second test, against the metres a pixel spans.)
+    float run = abs(dot(dFdx(vViewPosition), T)) + abs(dot(dFdy(vViewPosition), T));
+    if (fw.x < 2e-5 || (fw.x < 6e-4 && fw.x * BAY < 0.25 * run)) {
+      if (!mirror) return fBare(base, pos, N, floors, v) * shade;
       fVary = 0.0;
       return fMirror(base, vec2(0.5, fract(v)), vec2(0.0, floor(v)), vec2(1.0, fw.y), true);
     }
@@ -615,9 +737,11 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     float seed = fHash(floor(base.rg * 255.0 + 0.5) * 0.37 + wallSeed * 5.0);
 
     // What kind of wall is it? Reddish is brick; cool grey-blue and tall is glass; the rest is stone or concrete.
-    float brick = smoothstep(1.4, 1.8, base.r / max(base.g, 0.002));
-    float cool = smoothstep(1.03, 1.22, base.b / max(base.r, 0.002)) * (1.0 - brick);
-    float glassWall = arcade ? 0.0 : cool * smoothstep(6.5, 9.5, floors);   // an arcade is cut stone however many arches it counts
+    float brick = fLap ? 0.0 : smoothstep(1.4, 1.8, base.r / max(base.g, 0.002));
+    float blue = base.b / max(base.r, 0.002);
+    float cool = fLap ? 0.0 : smoothstep(1.03, 1.22, blue) * (1.0 - brick);
+    // A strong blue-grey is a building the records call glass (features.py GLASS), however low.
+    float glassWall = arcade ? 0.0 : cool * max(smoothstep(6.5, 9.5, floors), smoothstep(1.45, 1.65, blue));   // an arcade is cut stone however many arches it counts
 
     // The average of each kind of wall, for when a cell is only a few pixels across: wall and window mixed by their share.
     vec3 tint = mix(vec3(1.0), base / max(dot(base, vec3(0.3333)), 1e-3), 0.7);
@@ -627,7 +751,7 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     int style = 0;
     if (glassWall > 0.5) {
       style = 2; share = 0.72; farWall = base * 0.42; f0 = 0.24;
-    } else if (brick < 0.5 && floors > 7.5 && !arcade) {
+    } else if (brick < 0.5 && floors > 7.5 && !arcade && !fLap) {
       style = 1; share = 0.50; farWall = base; f0 = 0.16;
     }
     vec3 farColour = mix(farWall, vec3(0.03), share * 0.85);
@@ -663,6 +787,10 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
     vec3 colour = mix(farColour, nearColour, detail);
     fEmit = mix(farEmit, fEmit, detail);
     fGlass = mix(share * 0.85, fGlass, detail);
+    if (uSurfaceDetail && !mirror && style == 0) {
+      // Weathering stays fixed to the masonry, even across wall and tile boundaries.
+      colour *= 1.0 + detail * (1.0 - fGlass) * fWeather(pos);
+    }
     return colour * shade;
   }
 `;
@@ -671,6 +799,10 @@ const FACADE_FUNCTIONS = /* glsl */ `${FACADE_SKY}
 export function facade(material: MeshStandardMaterial): void {
   material.defines = { ...material.defines, USE_UV: '' };
   material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute vec2 entryBay; varying vec2 vEntryBay;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEntryBay = entryBay;');
+    shader.uniforms.uMasonry = { value: noiseMap };
+    shader.uniforms.uSurfaceDetail = surfaceDetail;
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${FACADE_FUNCTIONS}\nvoid main() {`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = facadeColour(diffuseColor.rgb);')
@@ -692,6 +824,9 @@ export function facade(material: MeshStandardMaterial): void {
  * is the wall) shows the town in its lowest storeys and from above, as fMirrorSky has it.
  */
 const FAR_WALL = /* glsl */ `
+  // Grass is told from the rest by its colour, as in grass.ts, and drawn as the full tiles draw it (surfaces.ts).
+  farPlant = step(vColor.r * 1.2, vColor.g) * step(vColor.b * 2.1, vColor.g);
+  diffuseColor.rgb *= mix(vec3(1.0), ${LAWN_LIGHT}, farPlant);
   farGlow = vec3(0.0);
   farGlass = 0.0;
   #ifdef USE_COLOR_ALPHA
@@ -721,9 +856,10 @@ const FAR_WALL = /* glsl */ `
 export function farWalls(material: MeshStandardMaterial): void {
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `${FACADE_SKY}\nvec3 farGlow;\nfloat farGlass;\nvoid main() {`)
+      .replace('void main() {', `${FACADE_SKY}\nvec3 farGlow;\nfloat farGlass, farPlant;\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FAR_WALL}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.2, farGlass);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 *= 1.0 - farPlant;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += farGlow;');
   };
 }

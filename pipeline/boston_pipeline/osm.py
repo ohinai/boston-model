@@ -52,6 +52,7 @@ QUERY = """
   node["barrier"~"^(bollard|block)$"]({{bbox}});
   node["highway"~"^(traffic_signals|crossing|street_lamp|bus_stop|stop)$"]({{bbox}});
   node["shop"]({{bbox}});
+  node["entrance"]({{bbox}});
   node["amenity"]({{bbox}});
   node["tourism"]({{bbox}});
   node["historic"]({{bbox}});

@@ -184,14 +184,22 @@ def _tile(tmp_path, scene):
     return _layers(tmp_path / "tiles" / "0_0.glb")
 
 
+def _rings(layers, document, read):
+    """The vertices (east, up, south) of the mulch rings in a tile's beds; what lies lower is the pit of a tree in the paving."""
+    positions = read(layers["beds"]["attributes"]["POSITION"], np.float32, 3)
+    ring = np.isclose(positions[:, 1], groundlook.MULCH_LIFT)
+    pit = positions[~ring]
+    assert np.allclose(pit[:, 1], groundlook.PIT_LIFT) and (np.hypot(pit[:, 0] - 240, -pit[:, 2] - 50) < 1.2).all()  # the third tree's
+    return positions[ring]
+
+
 def test_a_tree_on_the_lawn_of_a_large_park_stands_in_mulch(tmp_path):
     layers, document, read = _tile(tmp_path, _park_scene())
-    # The scene has no flower beds, so a bed layer exists only because of the ring round the one tree on the lawn:
-    # the tree on the path and the one beyond the park get none.
+    # The scene has no flower beds, so a bed layer exists only because of the ring round the one tree on the lawn and the pit of
+    # the one beyond the park: the tree on the path gets neither.
     primitive = layers["beds"]
-    positions = read(primitive["attributes"]["POSITION"], np.float32, 3)
-    # Everything is one ring, 3 cm above the lawn, round the tree at (50, 50): glTF x east, z -north.
-    assert positions[:, 1] == pytest.approx(groundlook.MULCH_LIFT)
+    # There is one ring, 3 cm above the lawn, round the tree at (50, 50): glTF x east, z -north.
+    positions = _rings(layers, document, read)
     east, north = positions[:, 0], -positions[:, 2]
     radius = mulch_radius({"circumference": "1.2"})
     assert np.hypot(east - 50, north - 50).max() == pytest.approx(radius, abs=0.05)
@@ -199,12 +207,24 @@ def test_a_tree_on_the_lawn_of_a_large_park_stands_in_mulch(tmp_path):
 
 
 def test_a_tree_can_decline_its_mulch_ring(tmp_path):
-    layers, _, _ = _tile(tmp_path, _park_scene({"tree_surround": "none"}))
-    assert "beds" not in layers
+    assert not len(_rings(*_tile(tmp_path, _park_scene({"tree_surround": "none"}))))
 
 
 def test_small_parks_do_not_get_mulch_rings(tmp_path):
     scene = _park_scene()
     scene.areas["green"][0] = Area("w1", box(0, 0, 100, 100), {"leisure": "park", "name": "Pocket Park"}, "lawn")  # 10,000 m²
-    layers, _, _ = _tile(tmp_path, scene)
-    assert "beds" not in layers
+    assert not len(_rings(*_tile(tmp_path, scene)))
+
+
+def _pit(tags, heading=0.0, within=box(-10, -10, 10, 10)):
+    builder = MeshBuilder("beds", colours=True)
+    groundlook.add_pit(builder, 0.0, 0.0, heading, (0.0, 0.0), within, tags)
+    return np.ptp(np.concatenate(builder._positions), axis=0)  # its extent east, north, up
+
+
+def test_a_tree_pit_lies_along_its_street_and_widens_round_an_old_trunk():
+    young, old = _pit({"circumference": "0.5"}), _pit({"circumference": "3.4"})
+    assert np.allclose(young, [*groundlook.PIT, 0], atol=0.01) and np.allclose(_pit({}), young, atol=0.01)
+    assert np.allclose(_pit({}, heading=90.0), [*groundlook.PIT[::-1], 0], atol=0.01)
+    assert old[0] > 3.4 / np.pi + 0.6  # soil on both sides of a trunk 1.1 m thick
+    assert _pit({"circumference": "3.4"}, within=box(-0.5, -10, 0.5, 10))[0] < 1.01  # and never beyond the paving

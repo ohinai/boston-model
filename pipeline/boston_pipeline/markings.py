@@ -48,6 +48,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 from shapely.strtree import STRtree
 
+from . import carparks
 from .features import Scene, Way, _parking_sides, parse_length, parse_number, polygons_of
 from .groundlook import add_patchy, value_noise
 from .mesh import MeshBuilder, add_flat, colour_bytes, srgb_to_linear
@@ -668,6 +669,8 @@ def plan(scene: Scene, roads) -> Plan:
     """All the paint in the scene. `roads` is a `PolygonIndex` of every carriageway polygon (see tiles.py)."""
     out = Plan()
     _path_lines(out, scene)
+    for line in carparks.lines(scene):
+        out.add(line, carparks.LINE_COLOUR, "stall")
     carriageways = [w for w in scene.ways if w.surface == "road" and w.kind not in NOT_JUNCTION and w.line.length > 0.5]
     if not carriageways:
         return out.finish()

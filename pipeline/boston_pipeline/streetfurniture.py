@@ -61,6 +61,7 @@ SHELTER_DEPTHS = (SHELTER_DEPTH, 1.2, 0.9)  # tried in turn; a bus stop's shelte
 SIGNAL_POLE, SIGNAL_HOUSING = "#2f3336", "#1b1d1f"
 LAMP_RED, LAMP_AMBER, LAMP_GREEN = "#cf3028", "#e3a92a", "#2ea862"
 PED_HAND, PED_WALKER = "#e8772e", "#ecebe2"
+UNLIT = 0.13  # how light a lens that is off is, against the same lens lit
 STOP_RED, STOP_WHITE, STOP_BACK = "#b8231c", "#f4f2ea", "#7d8183"
 POST_BOX_BLUE, POST_BOX_BROWN, POST_BOX_DOOR, POST_BOX_SLOT = "#274b8f", "#4b3626", "#bfc4ca", "#15171a"
 RACK_STEEL, RACK_BLACK = "#5d6368", "#2d3033"
@@ -87,14 +88,21 @@ def _ring(centre, radius, sides, rotation=0.0):
 
 
 # --- Traffic signals -----------------------------------------------------------
+def goes(direction: float) -> bool:
+    """Whether a signal that faces `direction` (degrees) shows green. The signals do not change; the streets of one axis have green and those
+    that cross them red, so that a junction never contradicts itself."""
+    return (direction + 45.0) % 180.0 < 90.0
+
+
 def _head(p, W, d, u, v, z0, housing) -> None:
     """A vehicle signal head with its rear face at `v`, centred on `u`, from height z0, facing +v of the frame."""
     x, y = W(u, v + HEAD_DEPTH / 2, 0.0)[:2]
     box(p, housing, x, y, z0, z0 + HEAD_HEIGHT, HEAD_WIDTH, HEAD_DEPTH, d)
     front = v + HEAD_DEPTH
+    lit = LAMP_GREEN if goes(d) else LAMP_RED
     for colour, share in ((LAMP_RED, 0.82), (LAMP_AMBER, 0.50), (LAMP_GREEN, 0.18)):
         zc = z0 + HEAD_HEIGHT * share
-        _panel(p, colour_bytes(colour), W, _ring((u, front + 0.004, zc), HEAD_LENS, 6, math.pi / 6), (0, 1, 0))
+        _panel(p, colour_bytes(colour, 1.0 if colour == lit else UNLIT), W, _ring((u, front + 0.004, zc), HEAD_LENS, 6, math.pi / 6), (0, 1, 0))
         top = zc + HEAD_LENS + 0.02  # the visor over the lens, seen from below and from above
         _panel(
             p, housing, W,
@@ -117,7 +125,7 @@ def _signal(p, x, y, d, o: _Opts) -> None:
         box(p, housing, bx, by, z0, z0 + tall, w, deep, d)
         front = 0.03 + deep + 0.004
         for u, colour in ((-0.1, PED_HAND), (0.1, PED_WALKER)):
-            c = colour_bytes(colour)
+            c = colour_bytes(colour, 1.0 if (colour == PED_WALKER) == goes(d) else UNLIT)  # people walk with the traffic beside them
             _panel(p, c, W, [(u - 0.075, front, z0 + 0.07), (u + 0.075, front, z0 + 0.07), (u + 0.075, front, z0 + tall - 0.07), (u - 0.075, front, z0 + tall - 0.07)], (0, 1, 0))
         return
     if variant == "mast":

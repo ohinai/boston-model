@@ -156,7 +156,7 @@ def photo_url(bounds: Bounds, pixels: int, source: PhotoSource = SOURCE) -> str:
     return source.url.format(bbox=bbox, size=f"{pixels},{pixels}")
 
 
-def download(url: str) -> bytes:
+def download(url: str, magic: bytes = b"\xff\xd8") -> bytes:
     """The bytes at a URL, retrying transient failures."""
     last_error: Exception | None = None
     for attempt in range(ATTEMPTS):
@@ -165,8 +165,8 @@ def download(url: str) -> bytes:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=120) as reply:
                 data = reply.read()
-            if data[:2] != b"\xff\xd8":  # the server answers errors with JSON or text, not a JPEG
-                raise ValueError(f"not a JPEG: {data[:200]!r}")
+            if not data.startswith(magic):  # the server answers errors with JSON or text, not a picture (a JPEG unless told otherwise)
+                raise ValueError(f"not a picture: {data[:200]!r}")
             return data
         except (OSError, http.client.HTTPException, ValueError) as error:
             print(f"  failed: {error}")

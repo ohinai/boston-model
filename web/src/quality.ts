@@ -6,7 +6,7 @@
  * inside the shadow box, two thirds of all the triangles of a frame. And the full tiles round the walker, which have ten
  * times the triangles of the simplified model that stands in beyond them (lod.ts).
  *
- * A level moves all three together, and nothing else: what is drawn is the same city in each. `best` is the viewer as it
+ * A level moves all three together. Fastest also skips fine surface textures and canopy cutouts. `best` is the viewer as it
  * was before there was a setting. A visitor who never touches the menu has `auto`: it starts every visit at `best` and
  * steps down while the frames stay slow (`Governor`). Pictures taken in capture mode are always `best`.
  */
@@ -28,6 +28,10 @@ export interface Quality {
   shadowMap: number;
   /** Full tiles are loaded this many metres round the walker; the simplified model fills in beyond (city.ts). */
   tileRadius: number;
+  /** Blades of grass grow this many metres round the walker (grass.ts); 0 for none. */
+  grass: number;
+  /** Whether corners and what stands on the ground are darkened (contact shading, depth.ts). */
+  contact: boolean;
   /**
    * `auto` leaves this level for the next one down while frames come slower than this a second. Balanced costs the
    * picture little, so Best gives way early; Fastest has no shadows, so Balanced holds on for longer.
@@ -37,7 +41,7 @@ export interface Quality {
 
 /** From the best picture down: `auto` steps along this order. */
 export const LEVELS: Record<Level, Quality> = {
-  best: { label: 'Best picture', says: 'Best picture', pixelRatio: 2, samples: 8, shadowMap: 4096, tileRadius: 1200, slow: 40 },
+  best: { label: 'Best picture', says: 'Best picture', pixelRatio: 2, samples: 8, shadowMap: 4096, tileRadius: 1200, grass: 15, contact: true, slow: 40 },
   balanced: {
     label: 'Balanced',
     says: 'Balanced: a coarser picture and shadows, full detail to 1 km',
@@ -45,6 +49,8 @@ export const LEVELS: Record<Level, Quality> = {
     samples: 4,
     shadowMap: 2048,
     tileRadius: 1000,
+    grass: 9,
+    contact: true,
     slow: 28,
   },
   fast: {
@@ -54,6 +60,8 @@ export const LEVELS: Record<Level, Quality> = {
     samples: 2,
     shadowMap: 0,
     tileRadius: 800,
+    grass: 0,
+    contact: false,
     slow: 0,
   },
 };

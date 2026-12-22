@@ -25,11 +25,12 @@ from . import extras, stadium, world
 from .barriers import add_barrier, add_gate, gate_plan, gate_swing_side, join_gates
 from .bridges import SUSPENSION, add_bridge, bridge_style, deck_height
 from .spans import Spans, find as find_spans
+from .entrances import plan as plan_entrances
 from .facing import bench_facings
-from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, facade_bay, facade_style, parse_colour, polygons_of, storey_height, windowless
+from .features import MULCH_MIN_PARK, MULCH_PARKS, Building, Scene, bridge_rise, facade_bay, parse_colour, polygons_of, storey_height, wall_style, windowless
 from .furniture import add_object
 from .gltf import Material, write_glb
-from .groundlook import add_bed_planting, add_lawn, add_mulch, bed_style, mulch_radius
+from .groundlook import add_bed_planting, add_lawn, add_mulch, add_pit, bed_style, mulch_radius
 from .markings import add_asphalt, add_paint, add_path_paint, plan as plan_markings
 from .mesh import MeshBuilder, add_flat, add_skirt, add_walls, colour_bytes
 from .overlaps import carve, pieces_of, reach, settle
@@ -42,6 +43,7 @@ from .streetfurniture import street_objects
 from .city3d import add_shell, wall_rise
 from .tiers import add_tiered
 from .trees import add_tree, describe
+from .yards import LOT, YARD, Streets, divide
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL 1.0)"
 BROOKLINE_ATTRIBUTION = "Town of Brookline tree inventory and building footprints"
@@ -50,6 +52,7 @@ CITY3D_ATTRIBUTION = "City of Boston Planning Department 3D building models (Cyb
 ASSESSOR_ATTRIBUTION = "City of Boston Assessing Department wall materials"
 # Public data, but the survey's metadata asks for the originating agency to be acknowledged (lidar.CREDIT is the name it asks for).
 LIDAR_ATTRIBUTION = "USGS 3D Elevation Program lidar (tree heights, crown widths, roof heights)"
+LANDCOVER_ATTRIBUTION = "USGS NAIP aerial imagery (yards)"
 
 
 def attribution(area: dict | None = None) -> str:
@@ -58,9 +61,13 @@ def attribution(area: dict | None = None) -> str:
     return "; ".join(
         [ATTRIBUTION, *([BROOKLINE_ATTRIBUTION] if "brookline" in sources else []), *([CITY_ATTRIBUTION] if "city_heights" in sources else []),
          *([CITY3D_ATTRIBUTION] if "city3d" in sources else []), *([ASSESSOR_ATTRIBUTION] if "assessor" in sources else []),
-         *([LIDAR_ATTRIBUTION] if "lidar" in sources else [])]
+         *([LIDAR_ATTRIBUTION] if "lidar" in sources else []),
+         *([LANDCOVER_ATTRIBUTION] if "landcover" in sources else [])]
     )
 
+PIT_PAVING = {"sidewalk", "paved", "concrete", "paving_stones", "brick", "sett"}  # a tree in one of these stands in a pit
+PIT_STREET = 20.0  # metres from a tree to the middle of the street its pit is square to
+CURB_WIDTH, CURB_TOP = 0.15, 0.01  # the granite kerb's top: a strip along the edge of the carriageway, proud of the pavement by this much
 ROAD_Z = -0.12  # carriageways sit a curb's height below the pavement
 WATER_Z = -0.6
 SIDEWALK_MIN = 1.0  # carriageways never come closer than this to a building
@@ -70,7 +77,7 @@ BED_EDGE = 0.25  # bare soil left between a bed's outline and its planting
 
 # Layers drawn in white take their colour from each vertex.
 MATERIALS = {
-    "ground": Material("#a09d96", 0.95),
+    "ground": Material("#ffffff", 0.95),  # sidewalk and paved lots (see yards.py)
     "green": Material("#ffffff", 1.0),
     "beds": Material("#ffffff", 1.0),
     "water": Material("#ffffff", 0.15),
@@ -78,7 +85,7 @@ MATERIALS = {
     "markings": Material("#ffffff", 0.75),  # paint on the roads: crosswalks, centre and lane lines, stop lines
     "paths": Material("#ffffff", 0.9),
     "rail": Material("#6b6259", 1.0),
-    "curbs": Material("#8d8c88", 0.8),
+    "curbs": Material("#a19f99", 0.8),  # granite
     "building_walls": Material("#ffffff", 0.85),
     "building_roofs": Material("#ffffff", 0.9),
     "trees": Material("#ffffff", 1.0),
@@ -108,15 +115,19 @@ MATERIALS = {
 # (sunlit medians 158,142,130 against 155,155,145). The colour here is between that
 # and the brighter red it shows from the ground; the first choice came out pink.
 COVERS = {
+    # Plain ground, told apart by yards.py. In the aerial (NAIP, July 2023) the alleys and car parks of Back Bay are as dark as
+    # its streets and the sidewalks half as bright again.
+    "ground": {"pavement": "#a8a49c", "lot": "#6f6b65"},
     "paths": {
         "wood": "#8b7f6b", "brick": "#946f5f", "sett": "#94908a", "metal": "#7f8386",
         "paving_stones": "#b3ada3", "concrete": "#bdb9b0", "gravel": "#b3a688", "sand": "#cdbb93",
         "dirt": "#9c8566", "asphalt": "#857d70", "paved": "#b9b4a8",
+        "sidewalk": "#a8a49c",  # the ground's own pavement (features.path_cover)
     },
     "green": {
         "grass": "#6d8c4c", "lawn": "#6d8c4c", "pitch": "#74964e", "turf": "#4f8a4a", "court": "#3f6f5c",
         "playground": "#b79f7b", "dirt": "#9c8566", "garden": "#62824a", "scrub": "#5f7a48",
-        "wood": "#55703f", "meadow": "#7f9455",
+        "wood": "#55703f", "meadow": "#7f9455", "yard": "#68804a",
         "playground_hard": "#8f8c85", "playground_sand": "#cdbb93",  # a playground's paving, and its sand (see features.green_cover)
     },
     # Ponds and lagoons are dark olive, not blue: in the NAIP aerial the Public Garden
@@ -126,7 +137,7 @@ COVERS = {
 }
 # Greens drawn with patches of lighter and darker, yellower and bluer (see groundlook.py).
 # Courts, artificial turf, playground surfaces and bare ground are not.
-PATCHY_GREEN = {"grass": 1.0, "lawn": 1.0, "pitch": 0.6, "garden": 0.8, "scrub": 0.8, "wood": 0.8, "meadow": 1.2}
+PATCHY_GREEN = {"yard": 1.4, "grass": 1.0, "lawn": 1.0, "pitch": 0.6, "garden": 0.8, "scrub": 0.8, "wood": 0.8, "meadow": 1.2}
 BED_SOIL = "#5a4837"  # mulch: the same as groundlook.MULCH
 BRIDGE_STRUCTURE = "#7d8a8c"
 BRIDGE_RAILS = "#3a4648"
@@ -138,7 +149,7 @@ PIER_ABOVE_DECK = 1.1
 PIER_STONE = "#a9a59b"
 PIER_LAMP = 2.8  # a lamp on a pier is a lantern on a short post, not a full lamp post
 # A bench that stands on one of these (the lawns, not paving or a bed) stands on a concrete pad (furniture.py).
-BENCH_PAD_COVERS = {"grass", "lawn", "meadow"}
+BENCH_PAD_COVERS = {"grass", "lawn", "meadow", "yard"}
 # Objects drawn in the `monuments` layer; every other kind goes in `furniture`.
 MONUMENT_KINDS = {"plaque", "stele", "obelisk", "column", "statue", "sculpture", "monument", "fountain", "lantern"}
 MIN_AREA = 0.05  # square metres; smaller slivers are dropped
@@ -225,6 +236,8 @@ class Context:
     reach_tree: STRtree | None = None  # of those boxes
     homes: list = field(default_factory=list)  # the tile each building is drawn in, in the same order
     built: frozenset = frozenset()  # the tiles this build writes
+    streets: Streets | None = None  # what is sidewalk and what lies behind it (see yards.py); None draws all plain ground as sidewalk
+    fronts: dict = field(default_factory=dict)  # the estimated entrances of each tile's houses (see entrances.py)
 
 
 ROAD_BRIDGE_REACH = 6.0  # a footway this close to a carriageway is part of a road bridge
@@ -354,6 +367,8 @@ def prepare(scene: Scene, tiles: list[tuple[int, int]]) -> Context:
         markings=markings,
         sports=plan_sports(scene),
         spans=spans,
+        streets=Streets(scene) if scene.green is not None else None,
+        fronts=plan_entrances(scene),
     )
 
 
@@ -554,12 +569,55 @@ def _partition(ctx: Context, tile_box: Polygon) -> dict[str, list[tuple[Polygon,
     taken = unary_union([taken, beds])
     green = ctx.layers["green"].clip(tile_box).difference(taken)
     ground = tile_box.difference(unary_union([taken, green]))
-    plain = {"roads": roads, "rail": rail, "beds": beds, "ground": ground}
+    if ctx.streets is not None:  # the stalls of a car park lie level with their aisle
+        bays = ctx.streets.near("bays", tile_box).intersection(ground).difference(keep_clear)
+        if not bays.is_empty:
+            roads, ground = unary_union([roads, bays]), ground.difference(bays)
+    plain = {"roads": roads, "rail": rail, "beds": beds}
     surfaces = {name: [(p, "") for p in _pieces(g)] for name, g in plain.items()}
     surfaces["water"] = _by_size(water, ctx.layers["water"].labelled(tile_box), "open")
     surfaces["paths"] = _by_cover(paths, ctx.layers["path"].labelled(tile_box), list(COVERS["paths"]))
     surfaces["green"] = _by_size(green, ctx.layers["green"].labelled(tile_box), "lawn")
+    hard, yards = divide(ground, ctx.streets, ctx.scene.green, tile_box)  # sidewalk, paved lots and green yards
+    surfaces["ground"] = [(p, cover) for p, cover in hard if p.area >= MIN_AREA]
+    surfaces["green"] += [(p, YARD) for p in yards]
     return surfaces
+
+
+def _add_pits(ctx: Context, surfaces: dict, builder: MeshBuilder, trees: list, origin) -> None:
+    """The soil round the foot of each tree that stands in a sidewalk or a plaza (groundlook.add_pit)."""
+    paving = [p for p, cover in surfaces["ground"] if cover != LOT] + [p for p, cover in surfaces["paths"] if cover in PIT_PAVING]
+    if not trees or not paving:
+        return
+    paving = unary_union(paving)
+    trees = [t for t in trees if t.tags.get("tree_surround") != "none" and shapely.contains_xy(paving, t.x, t.y)]
+    if not trees:
+        return
+    paving = paving.difference(unary_union([polygon for polygon, _ in surfaces["roads"]]).buffer(CURB_WIDTH, quad_segs=2))
+    for tree in trees:
+        spot, best, heading = ShapelyPoint(tree.x, tree.y), PIT_STREET, 0.0
+        for index in ctx.ways_tree.query(spot, predicate="dwithin", distance=PIT_STREET):
+            way = ctx.scene.ways[index]
+            distance = way.line.distance(spot)
+            if way.surface == "road" and distance < best:
+                at = way.line.project(spot)
+                a, b = way.line.interpolate(max(0.0, at - 0.5)), way.line.interpolate(min(way.line.length, at + 0.5))
+                best, heading = distance, math.degrees(math.atan2(b.x - a.x, b.y - a.y))
+        add_pit(builder, tree.x, tree.y, heading, origin, paving, tree.tags)
+
+
+def _curb_tops(ctx: Context, surfaces: dict, tile_box: Polygon) -> list[Polygon]:
+    """The tops of the granite kerbs in a tile: a strip along the outside of every carriageway, on whatever lies beside it but water,
+    rails and a raised bridge."""
+    roads = unary_union([polygon for polygon, _ in surfaces["roads"]])
+    if roads.is_empty:
+        return []
+    none = [polygon for name in ("water", "rail") for polygon, _ in surfaces[name]]
+    if ctx.spans is not None:
+        none.append(ctx.spans.footprint(tile_box))
+    # Mitred, so that the corner of a street has a corner of stone; rounded corners are many short edges and stay round.
+    strip = roads.buffer(CURB_WIDTH, join_style="mitre", mitre_limit=2.0).difference(unary_union([roads, *none]))
+    return [p for p in _pieces(strip.intersection(tile_box)) if p.area >= MIN_AREA]
 
 
 def _mulched_lawn(ctx: Context, surfaces: dict, tile_box: Polygon):
@@ -657,6 +715,7 @@ def _semantics(ctx: Context, tx: int, ty: int, tile_box: Polygon, objects: list[
             if inside(p)
         ],
         "signals": [[_round(p.x), _round(p.y)] for p in ctx.scene.signals if inside(p)],
+        "fronts": ctx.fronts.get((tx, ty), {}),
     }
 
 
@@ -693,7 +752,7 @@ def add_building(ctx: Context, walls: MeshBuilder, roofs: MeshBuilder, building:
     wall = colour_bytes(building.wall_colour)
     roof = colour_bytes(building.roof_colour)
     storey = storey_height(building.tags, building.height - building.min_height)  # one row of windows per storey the map counts
-    look = {"style": facade_style(building.tags), "bay": facade_bay(building.tags)}  # mirror glass, an arcade (features.facade_style)
+    look = {"style": wall_style(building), "bay": facade_bay(building.tags)}  # mirror glass, an arcade (features.facade_style)
     if building.absorbed_by or building.shells:  # the city's 3D model draws it (see city3d.py): its roofs and walls, in place of the outline
         storey = storey_height(building.tags, wall_rise(building.shells) or building.height)  # the model's walls, not a stated height
         for shell in building.shells:
@@ -747,11 +806,14 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
             else:
                 add_flat(flat[name], polygon, z, origin, _cover_colour(name, cover) if name in COVERS else None)
             if z < 0 and name != "water":
-                add_skirt(curbs, polygon, z, 0.0, origin, bounds)
+                add_skirt(curbs, polygon, z, CURB_TOP if name == "roads" else 0.0, origin, bounds)
         if name == "water":
             # One wall round the water's whole outline, not round each kind of water.
             for polygon in _pieces(unary_union([polygon for polygon, _ in pieces])):
                 add_skirt(curbs, polygon, z, 0.0, origin, bounds)
+
+    for polygon in _curb_tops(ctx, surfaces, tile_box):
+        add_flat(curbs, polygon, CURB_TOP, origin)
 
     # Paint on the carriageway, a few centimetres above it (see markings.py).
     paint = MeshBuilder("markings", colours=True)
@@ -789,6 +851,7 @@ def build_tile(ctx: Context, tx: int, ty: int, out_dir: Path, credit: str = ATTR
         for tree in ctx.trees.get((tx, ty), []):
             if shapely.contains_xy(lawn, tree.x, tree.y) and tree.tags.get("tree_surround") != "none":
                 add_mulch(beds, tree.x, tree.y, mulch_radius(tree.tags), origin, lawn)
+    _add_pits(ctx, surfaces, beds, ctx.trees.get((tx, ty), []), origin)
 
     # Each building vertex carries the building's index in this tile's data
     # file, so a client can tell which building a ray or a click has hit.

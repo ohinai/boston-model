@@ -1,5 +1,6 @@
 import type { Line3, Vector3 } from 'three';
 import type { ObjectInfo } from './city';
+import { groundRise } from './terrain';
 
 // Tree trunks are solid; crowns and a willow's hanging skirt are not (the `trees` layer is left out of the
 // tile's collision mesh, see NOT_SOLID in city.ts). A trunk is a vertical cylinder built from the tile's data
@@ -24,7 +25,7 @@ const DEGENERATE = 1e-6;
 export class Trunks {
   /** How many trunks. */
   readonly count: number;
-  /** Per trunk: scene x, scene z, radius. */
+  /** Per trunk: scene x, scene z, radius and height of the ground. */
   private readonly data: Float32Array;
   private readonly floor: number;
   private readonly ceiling: number;
@@ -46,7 +47,7 @@ export class Trunks {
 
   private constructor(trees: ObjectInfo[], origin: Vector3) {
     this.count = trees.length;
-    this.data = new Float32Array(trees.length * 3);
+    this.data = new Float32Array(trees.length * 4);
     this.floor = origin.y - BELOW;
     this.ceiling = origin.y + ABOVE;
     let minX = Infinity;
@@ -58,7 +59,7 @@ export class Trunks {
       const radius = Math.max(MIN_RADIUS, tree.trunk ?? 0);
       const x = tree.pos[0]; // world east, which is scene x
       const z = -tree.pos[1]; // world north, which is scene -z
-      this.data.set([x, z, radius], index * 3);
+      this.data.set([x, z, radius, groundRise(x, z)], index * 4);
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
       minZ = Math.min(minZ, z);
@@ -80,11 +81,13 @@ export class Trunks {
     // Nothing to do when the capsule's box misses the trunks' box, in plan or in height.
     if (Math.max(start.x, end.x) + radius < this.minX || Math.min(start.x, end.x) - radius > this.maxX) return false;
     if (Math.max(start.z, end.z) + radius < this.minZ || Math.min(start.z, end.z) - radius > this.maxZ) return false;
-    if (Math.max(start.y, end.y) + radius < this.floor || Math.min(start.y, end.y) - radius > this.ceiling) return false;
+    const top = Math.max(start.y, end.y) + radius;
+    const bottom = Math.min(start.y, end.y) - radius;
 
     let moved = false;
     const { data } = this;
-    for (let i = 0; i < data.length; i += 3) {
+    for (let i = 0; i < data.length; i += 4) {
+      if (top < this.floor + data[i+3] || bottom > this.ceiling + data[i+3]) continue;
       const cx = data[i];
       const cz = data[i + 1];
       const reach = radius + data[i + 2];

@@ -103,13 +103,19 @@ def test_every_street_kind_is_known_to_add_object():
 @pytest.mark.parametrize("variant", ["post", "mast"])
 def test_signal_lenses_face_the_direction(direction, variant):
     mesh = _build("signal", direction=direction, variant=variant, size=5.0)
-    for lamp in (sf.LAMP_RED, sf.LAMP_AMBER, sf.LAMP_GREEN):
-        ahead = _toward(mesh, lamp)
-        assert ahead @ _unit(direction) > 0.2  # in front of the pole
-        assert _normal(mesh, lamp) @ np.array([*_unit(direction), 0.0]) > 0.99
+    lit = sf.LAMP_GREEN if sf.goes(direction) else sf.LAMP_RED
+    assert _toward(mesh, lit) @ _unit(direction) > 0.2  # in front of the pole
+    assert _normal(mesh, lit) @ np.array([*_unit(direction), 0.0]) > 0.99
     # red above amber above green
-    heights = [_enu(mesh)[(mesh.colours == colour_bytes(c)).all(axis=1)][:, 2].mean() for c in (sf.LAMP_RED, sf.LAMP_AMBER, sf.LAMP_GREEN)]
+    lenses = [colour_bytes(c, 1.0 if c == lit else sf.UNLIT) for c in (sf.LAMP_RED, sf.LAMP_AMBER, sf.LAMP_GREEN)]
+    heights = [_enu(mesh)[(mesh.colours == c).all(axis=1)][:, 2].mean() for c in lenses]
     assert heights[0] > heights[1] > heights[2]
+
+
+def test_the_signals_of_a_junction_never_contradict_each_other():
+    for heading in (3, 70, 160, 200):
+        assert sf.goes(heading) == sf.goes(heading + 180)  # the two ways of one street
+        assert sf.goes(heading) != sf.goes(heading + 90)  # and the street across it
 
 
 @pytest.mark.parametrize("direction", [0, 90, 215])
@@ -135,9 +141,9 @@ def test_a_post_signal_head_is_above_head_height_and_a_pole_is_a_pole():
 @pytest.mark.parametrize("direction", [0, 90, 215])
 def test_pedestrian_head_looks_across_the_street(direction):
     mesh = _build("signal", variant="pedestrian", direction=direction)
-    for colour in (sf.PED_HAND, sf.PED_WALKER):
-        assert _toward(mesh, colour) @ _unit(direction) > 0.1
-        assert _normal(mesh, colour) @ np.array([*_unit(direction), 0.0]) > 0.99
+    colour = sf.PED_WALKER if sf.goes(direction) else sf.PED_HAND  # one of the two is lit
+    assert _toward(mesh, colour) @ _unit(direction) > 0.1
+    assert _normal(mesh, colour) @ np.array([*_unit(direction), 0.0]) > 0.99
 
 
 @pytest.mark.parametrize("direction", [0, 135, 300])

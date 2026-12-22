@@ -27,6 +27,7 @@ import { type NoteContext, buildCommit, siteUrl } from './notes';
 import { Input, Player, isTyping } from './player';
 import { AUTO, type Choice, FrameRate, Governor, LEVELS, type Level, chosen, remember } from './quality';
 import { tickWater } from './water';
+import { noiseMap, surfaceDetail } from './surfaces';
 
 const HORIZON = new Color('#c5d6e4');
 const ZENITH = new Color('#3d76bf');
@@ -47,6 +48,7 @@ const captureUrl = new URLSearchParams(window.location.search).get('capture');
 let choice: Choice = captureUrl ? 'best' : chosen();
 let governor = choice === 'auto' ? new Governor() : undefined;
 let level: Level = choice === 'auto' ? 'best' : choice;
+surfaceDetail.value = level !== 'fast';
 
 const canvas = element<HTMLCanvasElement>('view');
 // The scene is drawn with a reversed floating-point depth buffer where the browser can (depth.ts): `frame` draws it.
@@ -62,6 +64,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 const frame = new Frame(renderer, deep);
 frame.setSamples(LEVELS[level].samples);
+frame.contact = LEVELS[level].contact;
 
 const scene = new Scene();
 // Exponential-squared fog leaves a surface exp(-(d * density)^2) of its own colour at distance d: with the simplified model drawing the whole
@@ -102,7 +105,8 @@ function makeSky(): Mesh {
     side: BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { zenith: { value: ZENITH }, horizon: { value: HORIZON }, sun: { value: sunDirection } },
+    uniforms: { zenith: { value: ZENITH }, horizon: { value: HORIZON }, sun: { value: sunDirection },
+      skyNoise: { value: noiseMap } },
     vertexShader: /* glsl */ `
       varying vec3 vDirection;
       void main() {
@@ -113,11 +117,19 @@ function makeSky(): Mesh {
       uniform vec3 zenith;
       uniform vec3 horizon;
       uniform vec3 sun;
+      uniform sampler2D skyNoise;
       varying vec3 vDirection;
       void main() {
         vec3 direction = normalize(vDirection);
         vec3 colour = mix(horizon, zenith, pow(clamp(direction.y, 0.0, 1.0), 0.5));
         float towardSun = max(dot(direction, sun), 0.0);
+        vec2 p = direction.xz / max(direction.y, 0.04);
+        float cloud = texture2D(skyNoise, p / 73.0).r * 0.50
+                    + texture2D(skyNoise, p / 32.0).g * 0.30
+                    + texture2D(skyNoise, p / 13.0).b * 0.14
+                    + texture2D(skyNoise, p / 5.0).a * 0.06;
+        colour = mix(colour, vec3(1.3,1.32,1.33),
+                     smoothstep(0.48,0.79,cloud) * smoothstep(0.06,0.32,direction.y) * 0.68);
         colour += vec3(1.0, 0.92, 0.78) * (pow(towardSun, 600.0) * 4.0 + pow(towardSun, 10.0) * 0.1);
         gl_FragColor = vec4(colour, 1.0);
         #include <tonemapping_fragment>
@@ -212,6 +224,8 @@ resize();
 /** Draw at another level from now on (quality.ts): the picture and the shadows. How far the tiles reach is the city's (`City.setReach`). */
 function setLevel(next: Level): void {
   level = next;
+  surfaceDetail.value = next !== 'fast';
+  frame.contact = LEVELS[next].contact;
   const quality = LEVELS[next];
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
   resize(); // the picture takes the new size
@@ -256,6 +270,7 @@ async function boot(): Promise<void> {
   const city = await City.open(tilesetUrl, scene);
   city.onChange = () => (shadowsStale = true);
   city.setReach(LEVELS[level].tileRadius);
+  city.grassReach = LEVELS[level].grass;
   const geo = new Geo(city.frame);
   const player = new Player(city);
   if (captureUrl) {
@@ -328,6 +343,7 @@ async function boot(): Promise<void> {
   function useLevel(next: Level): void {
     setLevel(next);
     city.setReach(LEVELS[next].tileRadius, player.position);
+    city.grassReach = LEVELS[next].grass;
   }
   qualities.addEventListener('change', () => {
     choice = qualities.value as Choice;
@@ -478,6 +494,7 @@ async function boot(): Promise<void> {
     ...(city.attribution.includes('Town of Brookline') ? ['Town of Brookline'] : []),
     ...(city.attribution.includes('City of Boston') ? ['City of Boston'] : []),
     ...(city.attribution.includes('USGS 3D Elevation Program') ? ['USGS 3D Elevation Program'] : []),
+    ...(city.attribution.includes('NAIP') ? ['USGS NAIP'] : []),
   ].map((name) => `, ${name}`).join('');
   element('attribution').append('Map data © ', credit, others, date ? `, ${date}` : '');
 

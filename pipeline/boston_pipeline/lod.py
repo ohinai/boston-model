@@ -57,17 +57,18 @@ from shapely.strtree import STRtree
 from . import world
 from . import stadium
 from .city3d import wall_floors, wall_rise
-from .features import MULCH_PARKS, Building, facade_bay, facade_style, polygons_of, storey_height, windowless
+from .features import MULCH_PARKS, Building, facade_bay, polygons_of, storey_height, wall_style, windowless
 from .gltf import Material, write_glb_cells
 from .markings import ASPHALT
-from .mesh import FLOOR_HEIGHT, MAX_STOREYS, STYLE_ARCADE, STYLE_MIRROR, Mesh, MeshBuilder, add_walls, colour_bytes, srgb_to_linear, triangulate
+from .mesh import FLOOR_HEIGHT, MAX_STOREYS, STYLE_ARCADE, STYLE_CLAPBOARD, STYLE_MIRROR, Mesh, MeshBuilder, add_walls, colour_bytes, srgb_to_linear, triangulate
 from .pavilions import roof_shape
 from .porticos import is_portico
-from .roofs import _emit as _emit_roof, _is_brick, plan_roof
+from .roofs import _emit as _emit_roof, plan_roof
 from .roofs import _plan as _roof_plan  # the eaves and the top of a pitched roof, without its triangles
 from .tiers import prisms
 from .tiles import ATTRIBUTION, COVERS, MATERIALS as TILE_MATERIALS, WATER_Z, Context, _partition
 from .trees import TreeShape, _vary, describe
+from .yards import LOT
 
 LEVEL = 1
 SUPER = 4  # base tiles along one side of a super tile: 1024 m
@@ -95,7 +96,14 @@ SURFACE_TOLERANCE = 3.0  # metres, for the coverage simplification
 TRIANGULATION_ERROR = 1e-4  # share of a polygon's area its triangles may be out by before they are cut again (covering_triangles)
 MIN_SURFACE = 12.0  # square metres: a smaller piece of any surface but the ground is folded into the ground
 PLAZA_RADIUS = 2.0  # a path is drawn only where it is at least twice this wide; the rest is ground (it is under a pixel from afar)
-GROUND = TILE_MATERIALS["ground"].colour
+def _walked(hex_colour: str) -> str:
+    """The colour of concrete as the viewer draws it up close: walked on and rained on, a sixth darker (web/src/surfaces.ts)."""
+    linear = [0.84 * c for c in srgb_to_linear(hex_colour)]
+    return "#" + "".join(f"{round(255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)):02x}" for c in linear)
+
+
+GROUND = _walked(COVERS["ground"]["pavement"])
+PATHS = {cover: _walked(c) if cover in ("sidewalk", "concrete", "paved", "paving_stones") else c for cover, c in COVERS["paths"].items()}
 ROAD = ASPHALT
 # Lawn in a named park or garden, which in the full model is half hidden by trees the cell does not have: a little greener and
 # darker. The trees are drawn as crowns (below), so this is only what the smallest ones, and their shade, do.
@@ -173,25 +181,38 @@ def far_wall_colour(wall: str, floors: int, style: int = 0) -> np.ndarray:
         _far_cache[key] = _wall_and_sky(base * 0.02, MIRROR_SKY * MIRROR_FAR * tint * 0.94)
     if key not in _far_cache:
         base = np.array(srgb_to_linear(wall))
-        brick = _smoothstep(1.4, 1.8, base[0] / max(base[1], 0.002))
-        cool = _smoothstep(1.03, 1.22, base[2] / max(base[0], 0.002)) * (1.0 - brick)
+        lap = style == STYLE_CLAPBOARD  # painted boards are painted boards, whatever their colour
+        brick = 0.0 if lap else _smoothstep(1.4, 1.8, base[0] / max(base[1], 0.002))
+        blue = base[2] / max(base[0], 0.002)
+        cool = 0.0 if lap else _smoothstep(1.03, 1.22, blue) * (1.0 - brick)
         tint = np.ones(3)
-        if cool * _smoothstep(6.5, 9.5, floors) > 0.5:  # a glass curtain wall
+        if max(cool * _smoothstep(6.5, 9.5, floors), cool * _smoothstep(1.45, 1.65, blue)) > 0.5:  # a glass curtain wall
             share, far_wall, reflectance = 0.72, base * 0.42, 0.24
             tint = 0.3 + 0.7 * base / max(float(base.mean()), 1e-3)
-        elif brick < 0.5 and floors > 7.5:  # ribbon windows between precast panels
+        elif brick < 0.5 and floors > 7.5 and not lap:  # ribbon windows between precast panels
             share, far_wall, reflectance = 0.50, base, 0.16
         else:
             share, reflectance = 0.21, 0.10
-            if brick > 0.5:
-                mortar = 0.35 * base * 1.3 + 0.65 * np.array([0.36, 0.34, 0.31])
-                far_wall = 0.78 * base * 0.84 + 0.22 * mortar
-            else:
-                far_wall = base * 0.98
+            far_wall = _masonry(base, brick > 0.5)
         dark = share * 0.85
         # The shader also adds the sky the windows reflect, as light the wall gives out.
         _far_cache[key] = _wall_and_sky(far_wall * (1.0 - dark) + 0.03 * dark, SKY_FAR * reflectance * dark * tint)
     return _far_cache[key]
+
+
+def _masonry(base: np.ndarray, brick: bool) -> np.ndarray:
+    """A wall with no window in it, from afar: brick and its mortar in their shares, or stone (facade.ts `farWall`)."""
+    if not brick:
+        return base * 0.98
+    return 0.78 * base * 0.84 + 0.22 * (0.35 * base * 1.3 + 0.65 * np.array([0.36, 0.34, 0.31]))
+
+
+def plain_wall_colour(wall: str, style: int = 0) -> np.ndarray:
+    """The linear RGBA bytes of a wall the shader draws with no windows: one too short for a bay, a chimney, a tank."""
+    base = np.array(srgb_to_linear(wall))
+    if style in (STYLE_MIRROR, STYLE_CLAPBOARD) or base[0] / max(base[1], 0.002) < 1.6:
+        return colour_bytes(wall)
+    return _wall_and_sky(_masonry(base, True), np.zeros(3))
 
 
 def _wall_and_sky(wall: np.ndarray, sky: np.ndarray) -> np.ndarray:
@@ -335,7 +356,7 @@ def stands_out(building: Building, footprints=None):
 def add_model(builder: MeshBuilder, building: Building, origin) -> None:
     """A building drawn from the City's 3D model, as tiles.py draws it: every face of the model, the roofs in the roof colour
     and each wall face in the colour its facade fades to, and what the model leaves of the outline as a block."""
-    style, bay = facade_style(building.tags), facade_bay(building.tags)
+    style, bay = wall_style(building), facade_bay(building.tags)
     storey = storey_height(building.tags, wall_rise(building.shells) or building.height)
     roof = colour_bytes(building.roof_colour)
     for shell in building.shells:
@@ -353,7 +374,7 @@ def add_model(builder: MeshBuilder, building: Building, origin) -> None:
         colours = np.empty((len(sides), 4), dtype=np.uint8)
         for count, plain in set(zip(floors.tolist(), blank.tolist())):
             # A face too short for a bay is left plain by the shader; every other fades to the tint of its kind of wall.
-            colours[(floors == count) & (blank == plain)] = colour_bytes(building.wall_colour) if plain else far_wall_colour(building.wall_colour, int(count), style)
+            colours[(floors == count) & (blank == plain)] = plain_wall_colour(building.wall_colour, wall_style(building)) if plain else far_wall_colour(building.wall_colour, int(count), style)
         builder.add(sides.reshape(-1, 3), (0, 0, 1), np.arange(len(sides) * 3), colour=np.repeat(colours, 3, axis=0))
     for piece in polygons_of(building.remainder) if building.remainder is not None else []:  # a wing the models do not cover
         floors = max(1, round(building.height / (storey or FLOOR_HEIGHT)))
@@ -366,11 +387,11 @@ def add_pitched(builder: MeshBuilder, building: Building, plan, origin) -> None:
     rise = plan.eave - building.min_height
     if rise > 0.05:  # a spire starts where the part below it ends
         floors = max(1, round(rise / (storey_height(building.tags, rise) or FLOOR_HEIGHT)))
-        colour = colour_bytes(building.wall_colour) if windowless(building.tags) else far_wall_colour(building.wall_colour, floors, facade_style(building.tags))
+        colour = plain_wall_colour(building.wall_colour, wall_style(building)) if windowless(building.tags) else far_wall_colour(building.wall_colour, floors, wall_style(building))
         add_walls(builder, building.polygon, building.min_height, plan.eave, origin, colour)
     shift = np.array([origin[0], origin[1], 0.0])
     _emit_roof(builder, plan.surface - shift, colour_bytes(building.roof_colour), 0, up=True)
-    _emit_roof(builder, plan.fill - shift, colour_bytes(building.wall_colour, 0.9 if _is_brick(building.wall_colour) else 1.0), 0)
+    _emit_roof(builder, plan.fill - shift, plain_wall_colour(building.wall_colour, wall_style(building)), 0)
 
 
 def add_buildings(builder: MeshBuilder, buildings: list[Building], origin, footprints=None, skyline: dict | None = None) -> None:
@@ -413,7 +434,7 @@ def add_buildings(builder: MeshBuilder, buildings: list[Building], origin, footp
         for polygon, foot, block_top in blocks:
             footprint = simplified_footprint(polygon)
             floors = max(1, round((block_top - foot) / (storey or FLOOR_HEIGHT)))
-            add_walls(builder, footprint, foot, block_top, origin, colour_bytes(building.wall_colour) if plain else far_wall_colour(building.wall_colour, floors, facade_style(building.tags)))
+            add_walls(builder, footprint, foot, block_top, origin, plain_wall_colour(building.wall_colour, wall_style(building)) if plain else far_wall_colour(building.wall_colour, floors, wall_style(building)))
             add_flat_checked(builder, footprint, block_top, origin, colour_bytes(building.roof_colour))
 
 
@@ -458,7 +479,8 @@ def _surface_pieces(ctx: Context, tile_box: Polygon, surfaces: dict) -> dict[tup
     """The tile's partition regrouped into the cell's layers, each a list of polygons by colour: (layer, colour) -> polygons."""
     keyed: dict[tuple[str, str], list[Polygon]] = defaultdict(list)
     ground = keyed[("lod_ground", GROUND)]
-    ground += [polygon for polygon, _ in surfaces["ground"]]
+    for polygon, cover in surfaces["ground"]:  # sidewalk (the ground's own colour) and paved lots (yards.py)
+        keyed[("lod_ground", COVERS["ground"]["lot"] if cover == LOT else GROUND)].append(polygon)
     ground += [polygon for polygon, _ in surfaces["rail"]]
     for polygon, cover in surfaces["paths"]:
         # Only wide paved areas (plazas, wharves, big pedestrian streets) are worth their own colour from afar.
@@ -466,7 +488,7 @@ def _surface_pieces(ctx: Context, tile_box: Polygon, surfaces: dict) -> dict[tup
         if wide.is_empty:
             ground.append(polygon)
             continue
-        keyed[("lod_ground", COVERS["paths"].get(cover) or COVERS["paths"]["paved"])] += polygons_of(wide)
+        keyed[("lod_ground", PATHS.get(cover) or PATHS["paved"])] += polygons_of(wide)
         ground += polygons_of(polygon.difference(wide))
     for polygon, _ in surfaces["roads"]:
         keyed[("lod_roads", ROAD)].append(polygon)

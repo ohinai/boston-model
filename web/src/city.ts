@@ -19,6 +19,12 @@ import { water } from './water';
 import type { WorldFrame } from './geo';
 import { Lod } from './lod';
 import { Trunks } from './trunks';
+import { surface, surfaceDetail, treeDepth } from './surfaces';
+import { branchSaplings, makeSprays } from './sprays';
+import { type Fronts, frontages, gasLamps } from './frontages';
+import { fitTerrain } from './terrain';
+import { Grass } from './grass';
+import { Courses } from './paving';
 
 export interface Place {
   name: string;
@@ -32,6 +38,7 @@ interface Street {
   name: string;
   width: number;
   path: [number, number][];
+  surface: string;
 }
 
 interface Named {
@@ -44,6 +51,7 @@ interface Named {
 export interface BuildingInfo extends Named {
   /** For a part of a larger building: that building's id. */
   part_of?: string;
+  model?: string;
   height: number;
   /** Where the height came from: a measured tag, a storey count, a guess, or a fix in the repository. */
   height_source: 'height' | 'levels' | 'default' | 'override' | 'town' | 'city';
@@ -90,6 +98,8 @@ interface Semantics {
   objects?: ObjectInfo[];
   /** Absent in tiles built before named areas were added. */
   areas?: NamedArea[];
+  /** Estimated front doors (frontages.ts). Absent in tiles built before they were added. */
+  fronts?: Fronts;
 }
 
 interface TilesetJson {
@@ -127,6 +137,12 @@ interface Tile {
   semantics?: Semantics;
   /** The trees' trunks, which are solid although the `trees` layer is not (see trunks.ts). */
   trunks?: Trunks;
+  canopy?: BufferGeometry;
+  /** What grass grows on (grass.ts). */
+  lawn?: BufferGeometry;
+  sprays?: Mesh;
+  sprayFocus?: Vector3;
+  entrances?: Mesh;
 }
 
 /**
@@ -186,6 +202,11 @@ export class City {
   /** Called when a full tile has come into the scene or left it: what casts shadows has changed. */
   onChange?: () => void;
 
+  /** Grass grows this many metres round the walker (the viewer's performance setting); 0 for none. */
+  grassReach = 15;
+
+  private readonly grass: Grass;
+  private readonly courses = new Courses();
   private radiusStated = false; // `?radius=` is in the address
   private readonly tiles = new Map<string, Tile>();
   private readonly materials = new Map<string, Material>();
@@ -205,6 +226,7 @@ export class City {
 
   private constructor(tileset: TilesetJson, base: URL, private readonly scene: Scene) {
     const { extras } = tileset;
+    this.grass = new Grass(scene);
     this.name = extras.name;
     this.attribution = extras.attribution;
     this.sourceDate = extras.source_timestamp;
@@ -258,19 +280,45 @@ export class City {
     }
   }
 
-  /** Start loading what is near `focus` (a scene position) and drop what is far. */
-  update(focus: Vector3): void {
+  /** Start loading what is near `focus` (a scene position) and drop what is far. `whole` grows all the grass at once, for a picture. */
+  update(focus: Vector3, whole = false): void {
     const wanted: [number, Tile][] = [];
     for (const tile of this.tiles.values()) {
       const distance = Math.hypot(tile.centre.x - focus.x, tile.centre.z - focus.z);
       if (tile.state === 'idle' && distance < this.loadRadius) wanted.push([distance, tile]);
       else if (tile.state === 'ready' && distance > this.loadRadius + 400) this.unload(tile);
+      if (tile.entrances) {
+        const visible = distance < this.frame.tile_size * Math.SQRT1_2 + 150;
+        if (tile.entrances.visible !== visible) {
+          tile.entrances.visible = visible;
+          this.onChange?.();
+        }
+      }
+      if (tile.group && tile.canopy) {
+        const near = surfaceDetail.value && distance < this.frame.tile_size * Math.SQRT1_2 + 72;
+        if (tile.sprays && (!near || tile.sprayFocus!.distanceToSquared(focus) > 15 ** 2)) {
+          tile.group.remove(tile.sprays);
+          tile.sprays.geometry.dispose();
+          tile.sprays = undefined;
+        }
+        if (near && !tile.sprays) {
+          tile.sprayFocus = focus.clone();
+          tile.sprays = makeSprays(tile.canopy, focus.clone().sub(tile.origin));
+          tile.group.add(tile.sprays);
+          tile.sprays.updateMatrixWorld(true);
+        }
+      }
     }
     wanted.sort((a, b) => a[0] - b[0]);
     for (const [, tile] of wanted) {
       if (this.loading >= 6) break;
       void this.load(tile);
     }
+    this.courses.update(focus, () => this.streetPaths());
+    this.grass.update(focus, this.grassReach, (x, z) => {
+      const tile = this.tileAt(x, -z);
+      return tile?.lawn && { geometry: tile.lawn, origin: tile.origin };
+    }, whole);
     this.lod?.update(focus); // after the tiles, which come first
   }
 
@@ -365,7 +413,7 @@ export class City {
     let object: ObjectInfo | undefined;
     if (ids && hit.face && semantics) {
       const index = Math.round(ids.getX(hit.face.a));
-      if (mesh.name === 'building_walls' || mesh.name === 'building_roofs') building = semantics.buildings?.[index];
+      if (mesh.name === 'building_walls' || mesh.name === 'building_roofs' || mesh.name === 'entrances') building = semantics.buildings?.[index];
       else object = semantics.objects?.[index];
     }
     return { point: hit.point.clone(), distance: hit.distance, layer: mesh.name, building, object };
@@ -419,6 +467,11 @@ export class City {
     return { street, park, nearby };
   }
 
+  /** Every street of the loaded tiles. */
+  private *streetPaths(): Generator<Street> {
+    for (const tile of this.tiles.values()) yield* tile.semantics?.streets ?? [];
+  }
+
   private tileAt(x: number, y: number): Tile | undefined {
     const size = this.frame.tile_size;
     return this.tiles.get(`${Math.floor(x / size)}_${Math.floor(y / size)}`);
@@ -435,12 +488,25 @@ export class City {
       const group = gltf.scene;
       group.position.copy(tile.origin);
       const solid: BufferGeometry[] = [];
+      const walls = group.getObjectByName('building_walls');
+        const furniture = group.getObjectByName('furniture');
+        const lamps = gasLamps(tile.origin,this.frame.tile_size,semantics?.objects ?? [],
+          furniture instanceof Mesh ? furniture.geometry : undefined);
+      const fronts = walls instanceof Mesh && semantics?.buildings
+        ? frontages(walls.geometry, tile.origin, semantics.buildings, this.frame.tile_size, semantics.fronts) : undefined;
       group.traverse((node) => {
         if (!(node instanceof Mesh)) return;
         const layer = node.name;
+        if (layer==='trees' && semantics?.objects) branchSaplings(node.geometry,semantics.objects);
+        fitTerrain(node.geometry, layer, tile.origin, this.frame.tile_size, semantics?.objects, semantics?.buildings);
         node.material = this.materialFor(layer, node.material as MeshStandardMaterial);
         if (SMOOTH.has(layer)) node.geometry.computeVertexNormals(); // crowns are lumpy skins: smooth them, not faceted
         node.castShadow = CASTS_SHADOW.has(layer);
+        if (layer === 'trees') {
+          node.customDepthMaterial = treeDepth;
+          tile.canopy = node.geometry;
+        }
+        if (layer === 'green') tile.lawn = node.geometry;
         node.receiveShadow = true;
         if (!NOT_SOLID.has(layer)) {
           const geometry = new BufferGeometry();
@@ -449,6 +515,18 @@ export class City {
           solid.push(geometry);
         }
       });
+        if (lamps) {
+          group.add(lamps);
+          const posts = new BufferGeometry();
+          posts.setAttribute('position', lamps.geometry.getAttribute('position'));
+          posts.setIndex(lamps.geometry.index);
+          solid.push(posts);
+        }
+        if (fronts) {
+        tile.entrances = fronts.mesh;
+        group.add(fronts.mesh);
+        if (fronts.ramp.index?.count) solid.push(fronts.ramp);
+      }
       const merged = solid.length ? mergeGeometries(solid) : null;
       if (merged) {
         tile.bvh = new MeshBVH(merged);
@@ -461,6 +539,7 @@ export class City {
       tile.semantics = semantics;
       tile.trunks = Trunks.from(semantics?.objects, tile.origin);
       this.tileOfGroup.set(group, tile);
+      this.courses.changed();
       tile.state = 'ready';
       this.scene.add(group);
       this.lod?.setFull(tile.key, true); // the full tile replaces its simplified cell
@@ -479,6 +558,9 @@ export class City {
     });
     if (tile.group) this.scene.remove(tile.group);
     tile.group = tile.bvh = tile.bounds = tile.semantics = tile.trunks = undefined;
+    this.grass.drop(tile.origin.x, tile.origin.z - this.frame.tile_size, this.frame.tile_size);
+    tile.lawn = tile.canopy = tile.sprays = tile.sprayFocus = undefined;
+    tile.entrances = undefined;
     tile.state = 'idle';
     this.lod?.setFull(tile.key, false); // and the simplified cell comes back
     this.onChange?.();
@@ -498,7 +580,7 @@ export class City {
       });
       if (layer === 'building_walls') facade(created);
       if (layer === 'water') water(created);
-      // Tree meshes ship smooth indexed normals; facet them.
+      surface(created, layer);
       material = created;
       this.materials.set(layer, material);
     }

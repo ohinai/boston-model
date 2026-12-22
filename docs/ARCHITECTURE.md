@@ -79,15 +79,15 @@ with the same name:
 
 | Layer | Contents | Height |
 |---|---|---|
-| `ground` | Paved ground not covered by anything else | 0 |
-| `green` | Parks, lawns, pitches, playgrounds, cemeteries, with per-vertex colour by kind of surface | 0 |
-| `beds` | Planted beds: soil under the whole bed, bare at the edge, and a low mass of planting in from it, with per-vertex colour. Solid | 0, planting 0.35 m |
+| `ground` | Paved ground not covered by anything else, told apart by per-vertex colour: sidewalk near a street, worn asphalt (a lot, an alley) behind the buildings (`yards.py`) | 0 |
+| `green` | Parks, lawns, pitches, playgrounds, cemeteries, and the yards the aerial survey sees plants in (`yards.py`), with per-vertex colour by kind of surface | 0 |
+| `beds` | Planted beds: soil under the whole bed, bare at the edge, and a low mass of planting in from it, with per-vertex colour. Also the mulch round a park's trees and the soil pit of a tree in a sidewalk. Solid | 0, planting 0.35 m |
 | `paths` | Footpaths, plazas, piers, platforms, with per-vertex colour by surface (asphalt, brick, gravel and so on) | 0 |
-| `roads` | Carriageways, with per-vertex colour (worn asphalt) | −0.12 m |
-| `markings` | Road paint (crosswalks, centre lines, lane lines, stop lines) and the lines and nets of pitches and courts (`sports.py`), with per-vertex colour. Not solid, no feature ids | 4 cm above the road, 5 cm above a pitch |
+| `roads` | Carriageways and the stalls beside a car park's aisles (`carparks.py`), with per-vertex colour (worn asphalt) | −0.12 m |
+| `markings` | Road paint (crosswalks, centre lines, lane lines, stop lines), the stalls of car parks (`carparks.py`) and the lines and nets of pitches and courts (`sports.py`), with per-vertex colour. Not solid, no feature ids | 4 cm above the road, 5 cm above a pitch |
 | `rail` | Surface track | 0 |
 | `water` | Rivers, ponds, harbour | −0.6 m |
-| `curbs` | Vertical faces around roads and water | up to 0 |
+| `curbs` | Vertical faces around roads and water, and the top of the granite kerb: a strip 15 cm wide along every carriageway | up to 0, a kerb's top 1 cm |
 | `building_walls` | Walls, with per-vertex colour and facade UVs. A building whose roof steps (`tiers.py`) has a wall along every step, from the lower roof up to the higher one. A building drawn from the City of Boston's 3D model (`city3d.py`) has the model's walls here, from the ground: one UV span for each flat wall face of the model, whatever its triangles | |
 | `building_roofs` | Flat and pitched roofs (from `roof:shape`: gabled, hipped, pyramidal, skillion, mansard, gambrel, barrel, dome) and undersides, with per-vertex colour. The wall between the eaves and the ridge is in `building_walls` with UV (0, 0). A building drawn from the City of Boston's 3D model has all the model's roof faces here, flat or sloped, which are also the faces of its dormers, chimneys and rooftop boxes | |
 | `trees` | Trees as low-poly shapes whose form, size and colour follow species and trunk size, with per-vertex colour | |
@@ -150,7 +150,7 @@ counting cells. A wall that says whether it has a shop front has a negative
 floor, 1 for a shop front (the map has a shop behind this wall), 2 for a wall
 that starts above the ground (no shop front, no base course), 3 for a wall
 of a style of its own, whose `seed` is then the style: 0 mirror glass, 1 an
-arcade. A styled wall has its whole part even where it is too short for a
+arcade, 2 lapped boards (a timber house). A styled wall has its whole part even where it is too short for a
 bay. An arcade's `u` runs over its arches plus 0.65 of a bay of plain wall
 at each end (a wall too short for an arch counts its length in bays and has
 none), its `v` carries the number of arches plus one where another wall's
@@ -183,9 +183,18 @@ wall's top is.
                  "rings": [[[0.0, 0.0], [256.0, 0.0], [256.0, 90.5], [0.0, 80.2], [0.0, 0.0]]]}],
   "pois":      [{"id": "n257535860", "name": "Mildred F. Sawyer Library",
                  "kind": "amenity=library", "pos": [101.44, 34.85]}],
-  "signals":   [[120.5, 80.25]]
+  "signals":   [[120.5, 80.25]],
+  "fronts":    {"w29808921": [{"at": [92.8, -21.4], "source": "inferred", "space": 3.1, "yard": 1.6}]}
 }
 ```
+
+`fronts` lists the front doors the build estimated (`entrances.py`), by building:
+`at` is where the door is, in metres east and *south* (the form
+`measured/frontages.json` has), `space` the metres between the wall and the
+nearest thing a stoop must not stand on, `yard` the depth of the front garden
+where there is room for one, and `large` marks an apartment house, whose door
+is in the middle of its front. Beacon Hill's are not here: they are in
+`measured/frontages.json`. Absent where a tile has none.
 
 Ids are OpenStreetMap ids with a type prefix (`n` node, `w` way, `r` relation),
 `bprd:<n>` for a tree from the City of Boston inventory, or `fix:<file>#<n>`
@@ -463,14 +472,34 @@ any address given as `?tileset=<url>`.
   the samples, for comparing. What no depth buffer can settle is two surfaces
   in exactly the same plane, and the finer buffer shows those up more: the
   pipeline leaves none between buildings (`overlaps.py`, above).
+  On its way to the canvas the picture gets *contact shading*: from the depth
+  buffer alone, at half the width and height, how much of the sky each spot
+  cannot see for what stands within 1.1 m of it, so that a wall meets the
+  ground, a stoop its wall and a bush the soil with a soft dark edge. Sunlit
+  ground is darkened less than shade. `?contact=0` leaves it out.
+- [`surfaces.ts`](../web/src/surfaces.ts) gives the flat layers their detail in
+  the shader, told from their colours: grain and wear, slabs, brick courses,
+  tar-filled cracks and joints, dirt in the gutter, worn road paint, bark and
+  leaves. Plants reflect no sky (`matte`): the standard material gives every
+  surface seen edge on a sheen, which bleached the rims of crowns and laid a
+  blue film on the lawns.
+- [`paving.ts`](../web/src/paving.ts) tells that shader where in its street a
+  spot lies: a 256 m map round the walker, a metre to a texel, of the direction
+  of the nearest street (the slabs of a sidewalk lie along it) and the distance
+  in from the kerb (gutters, seams, and which paint traffic wears).
+- [`grass.ts`](../web/src/grass.ts) grows blades on the lawns, meadows and yards
+  round the walker, 8 m squares at a time, from the triangles of the `green`
+  layer; what they are is told from their colour (`grassHeight`), so courts,
+  turf and dirt have none. They shorten to nothing at the edge of the circle.
 - [`quality.ts`](../web/src/quality.ts) is the one performance setting (the
   menu beside the Walk button; `?quality=auto`, `best`, `balanced` or `fast`
   in the address; the choice is kept in `localStorage`) and the frame counter in the
   footer, whose tooltip has the frame's time, triangles, draws and picture
-  size. A level sets four things together: the most device pixels drawn per
+  size. A level sets these things together: the most device pixels drawn per
   CSS pixel (2, 1.5, 1), the samples a pixel holds (8, 4, 2), the side of the
-  sun's shadow map (4096, 2048, no shadows) and how far full tiles are loaded
-  (1,200 m, 1,000 m, 800 m). Capture mode always uses `best`. `?samples=`
+  sun's shadow map (4096, 2048, no shadows), how far full tiles are loaded
+  (1,200 m, 1,000 m, 800 m), how far grass grows round the walker (15 m, 9 m,
+  none) and contact shading (on, on, off). Capture mode always uses `best`. `?samples=`
   and `?radius=` in the address still decide theirs. The default is `auto`
   (`Governor`): every visit starts at `best`, and while the frame rate over
   three seconds stays under 40 a second it goes to `balanced`, and from

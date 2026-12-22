@@ -508,8 +508,15 @@ recognises them at eye level.
 
 **Ground**
 
-- Real terrain from USGS elevation, so the Common slopes up to Beacon Street.
-  This is the largest single item and benefits the whole model.
+- Done December 2026: yards, lots and sidewalks told apart from the aerial
+  survey, granite kerbs, tree pits, slabs that follow their street, and grass
+  round the walker. Still to do: front gardens are bare lawn (they want hedges
+  and shrubs), and brick sidewalks are drawn only where the map says brick,
+  though many in the South End and on Beacon Hill are.
+- The viewer now raises Boston Common and Beacon Hill from the City's 2011
+  terrain mesh (`web/src/terrain.ts`). Extend terrain across the rest of the
+  city, refine steep edges with USGS elevation and check building entrances
+  against the grade, especially where a row of houses shares one model.
 
 After that, parks improve through notes: walk, press N, fix.
 

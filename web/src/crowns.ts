@@ -1,4 +1,5 @@
 import type { BufferGeometry, MeshStandardMaterial } from 'three';
+import { matte } from './surfaces';
 
 /*
  * Far trees. In the simplified model of a tile (lod.ts) a tree is a card: two triangles that stand east and up through
@@ -148,6 +149,7 @@ export function farCrowns(material: MeshStandardMaterial): void {
       .replace('void main() {', `${FRAGMENT_PARS}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = crownNormal;\nnonPerturbedNormal = crownNormal;');
+    matte(shader);
   };
 }
 

@@ -1,5 +1,6 @@
 import { Line3, MathUtils, type PerspectiveCamera, Vector3 } from 'three';
 import type { City } from './city';
+import { groundRise } from './terrain';
 
 const RADIUS = 0.3;
 const HEIGHT = 1.75;
@@ -102,7 +103,8 @@ export class Player {
 
   /** Place the player at a world-metre position. Altitude > 0 starts in the air. */
   teleport(x: number, y: number, heading: number, altitude = 0, pitch = 0): void {
-    this.position.set(x, this.flying ? altitude : Math.max(altitude, ARRIVAL_HEIGHT), -y);
+    const minimum = groundRise(x, -y) + (this.flying ? 0.5 : ARRIVAL_HEIGHT);
+    this.position.set(x, Math.max(altitude, minimum), -y);
     this.heading = heading;
     this.pitch = pitch;
     this.velocity.set(0, 0, 0);
@@ -129,7 +131,8 @@ export class Player {
       const climb = input.axis(['KeyC'], ['Space']);
       this.position.x += (sin * Math.cos(tilt) * forward + cos * strafe) * speed;
       this.position.z += (-cos * Math.cos(tilt) * forward + sin * strafe) * speed;
-      this.position.y = Math.max(0.5, this.position.y + (Math.sin(tilt) * forward + climb) * speed);
+      const minimum = groundRise(this.position.x, this.position.z) + 0.5;
+      this.position.y = Math.max(minimum, this.position.y + (Math.sin(tilt) * forward + climb) * speed);
       this.velocity.set(0, 0, 0);
       this.onGround = false;
       return;
@@ -146,10 +149,11 @@ export class Player {
     }
     for (let i = 0; i < SUBSTEPS; i++) this.step(dt / SUBSTEPS);
 
-    if (this.onGround && this.position.y > WATER_LEVEL + 0.15) {
+    const relative = this.position.y - groundRise(this.position.x, this.position.z);
+    if (this.onGround && relative > WATER_LEVEL + 0.15) {
       this.lastDry.copy(this.position);
       this.hasDry = true;
-    } else if (this.hasDry && ((this.onGround && this.position.y < WATER_LEVEL) || this.position.y < -30)) {
+    } else if (this.hasDry && ((this.onGround && relative < WATER_LEVEL) || this.position.y < -30)) {
       this.position.copy(this.lastDry);
       this.velocity.set(0, 0, 0);
       this.onRescue?.();
@@ -180,6 +184,11 @@ export class Player {
 
     // Being pushed mostly upward means something is underfoot.
     this.onGround = push.y > Math.abs(dt * velocity.y * 0.25);
+    // Cancel the sideways part of the gravity correction when standing still
+    // on a grade. Preserve larger corrections from walls and tree trunks.
+    if (this.onGround && !this.move.lengthSq() && Math.hypot(push.x, push.z) < push.y * 0.75) {
+      push.x = push.z = 0;
+    }
     const distance = push.length();
     if (distance > 1e-5) {
       push.divideScalar(distance);

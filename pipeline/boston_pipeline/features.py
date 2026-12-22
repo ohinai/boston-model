@@ -156,9 +156,9 @@ BRICK = ["#8a4b3c", "#93543f", "#7d4436", "#9a5b47", "#a3644c", "#86503f", "#744
 STONE = ["#b8b0a2", "#a9a296", "#c2b9a8", "#9d978c", "#cfc6b4"]
 CONCRETE = ["#a7a7a3", "#b5b4ae", "#96969a", "#bcbab2"]
 # Painted clapboard and wood shingle, and vinyl or other cladding (the assessment records give a finish for most houses, see assessor.py):
-# muted, never reddish, so that the facade shader draws them as plain walls and not as brick.
-WOOD = ["#c9bfa6", "#a8a493", "#b9b29a", "#8f9a8a", "#d2c9b0", "#9aa3a6", "#bdb7a8"]
-VINYL = ["#d8d3c4", "#c4c6c0", "#b8c0bd", "#cfc7b0", "#a9b0ae", "#dcd8cc"]
+# muted, and never reddish or a strong blue, which the facade shader takes for brick and for glass where a wall does not state its style.
+WOOD = ["#c9bfa6", "#a39a83", "#b9b29a", "#86937f", "#d9c795", "#96a0a5", "#cfccc2"]
+VINYL = ["#d8d3c4", "#b9bcb8", "#a9b5b4", "#d3c69f", "#97a4aa", "#dcd8cc"]
 GLASS = ["#6f8796", "#5f7888", "#7b93a1", "#8097a8", "#62737f"]
 ROOFS = ["#5a5a5c", "#6b6a68", "#4f5052", "#65625e"]
 
@@ -340,6 +340,8 @@ class Scene:
     outlines: list[Building] = field(default_factory=list)  # building outlines not drawn because they contain parts (stadium.py reads a stadium's)
     spans: list[Area] = field(default_factory=list)  # `man_made=bridge` areas: the outline of a bridge's deck (spans.py)
     piers: list[Point] = field(default_factory=list)  # `bridge:support=pier` points: where a bridge's piers stand (spans.py)
+    green: object = None  # where the aerial survey sees plants (landcover.Green); None leaves all plain ground sidewalk (yards.py)
+    stalls: object = None  # the stalls of the car parks, once worked out (carparks.py)
 
 
 def parse_length(value) -> float | None:
@@ -538,7 +540,10 @@ def _road_width(tags: dict, kind: str) -> float:
 
 
 def path_cover(tags: dict) -> str:
-    return PATH_COVERS.get(tags.get("surface", ""), "wood" if tags.get("man_made") == "pier" else "paved")
+    cover = PATH_COVERS.get(tags.get("surface", ""), "wood" if tags.get("man_made") == "pier" else "paved")
+    # A mapped sidewalk is a line down the middle of a pavement that runs from the kerb to the walls. The rest of that pavement is
+    # plain ground (yards.py), so unless the map says it is brick or the like the strip is drawn as what it is part of.
+    return "sidewalk" if tags.get("footway") == "sidewalk" and cover in ("paved", "concrete") else cover
 
 
 def green_cover(tags: dict) -> tuple[str, str]:
@@ -766,20 +771,34 @@ def storey_height(tags: dict, rise: float) -> float | None:
 #   course, a row of tall round-arched windows between piers, a frieze and a cornice (the Boston Public Library's McKim
 #   Building). The wall's length and height are data; the shares of its height that the storeys take and the arches, one about
 #   every ARCADE_BAY metres, are the generic shape. `facade:bay` (metres) states another width for a bay.
+# - clapboard, `building:material=wood` or `vinyl` (most of them from the assessment records, see assessor.py): boards lapped down
+#   the wall, painted casings round the windows, a corner board and a low foundation.
+CLAPBOARD = {"wood", "vinyl", "clapboard", "timber_framing"}
 FACADE_STYLE_TAG = "facade:style"
 FACADE_BAY_TAG = "facade:bay"
 ARCADE_BAY = 5.2
 
 
 def facade_style(tags: dict) -> int:
-    """The style of its own a building's walls are drawn in (mesh.STYLE_MIRROR, mesh.STYLE_ARCADE), or 0 for the ordinary kinds."""
-    from .mesh import STYLE_ARCADE, STYLE_MIRROR
+    """The style of its own a building's walls are drawn in (mesh.STYLE_MIRROR, STYLE_ARCADE, STYLE_CLAPBOARD), or 0 for the ordinary kinds."""
+    from .mesh import STYLE_ARCADE, STYLE_CLAPBOARD, STYLE_MIRROR
 
     if str(tags.get(FACADE_STYLE_TAG, "")).strip().lower() == "arcade":
         return STYLE_ARCADE
     if str(tags.get("building:material", "")).strip().lower() == "mirror":
         return STYLE_MIRROR
+    if str(tags.get("building:material", "")).strip().lower() in CLAPBOARD:
+        return STYLE_CLAPBOARD
     return 0
+
+
+def wall_style(building: Building) -> int:
+    """`facade_style` of a building as it is drawn: a wall with a style of its own cannot also say that it has a shop front, so a
+    timber house with a shop in it (39 in `boston`) keeps the ordinary walls and its shop."""
+    from .mesh import STYLE_CLAPBOARD
+
+    style = facade_style(building.tags)
+    return 0 if style == STYLE_CLAPBOARD and building.fronts else style
 
 
 def facade_bay(tags: dict) -> float | None:

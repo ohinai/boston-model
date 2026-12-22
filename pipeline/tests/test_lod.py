@@ -220,7 +220,7 @@ def box_shell(*boxes):
 
 
 def test_a_building_that_stands_out_keeps_the_shape_of_its_model():
-    glass = "#6f8796"
+    glass = "#7f8f98"  # cool: glass when it is tall, stone when it is low
     podium_and_tower = box_shell((0, 0, 30, 30, 0, 10), (10, 10, 20, 20, 10, 70))
     tower = building("w1", box(0, 0, 30, 30), 70.0, wall=glass, shells=(podium_and_tower,))
     eaves, top, plan = lod.stands_out(tower)
@@ -270,11 +270,13 @@ def test_an_arcade_fades_to_cut_stone_however_many_arches_it_counts():
 def test_walls_are_the_colour_the_facade_shader_fades_to():
     brick = lod.far_wall_colour("#8a4b3c", 3)
     assert brick[0] > brick[1] > brick[2]  # still reddish
-    glass_hex = "#6f8796"
+    glass_hex = "#7f8f98"
     glass = lod.far_wall_colour(glass_hex, 20)  # cool and tall: a curtain wall
     stone = lod.far_wall_colour(glass_hex, 3)  # the same colour on a low building is stone
     assert int(glass[:3].sum()) < int(stone[:3].sum())
     assert glass[2] > glass[0]  # glass stays blue
+    # A strong blue is a glass front however low the building is: nothing else is that colour.
+    assert lod.far_wall_colour("#5f86a8", 3)[3] < 0.75 * 255 < stone[3]
     # The shader reads a wall of more than 62 storeys as of unknown height, which is never glass.
     assert (lod.far_wall_colour(glass_hex, MAX_STOREYS + 8) == lod.far_wall_colour(glass_hex, 0)).all()
 
@@ -305,7 +307,7 @@ def test_a_far_wall_says_how_much_of_its_colour_is_the_sky_in_its_glass():
 def test_a_wall_of_mirror_glass_is_the_sky_it_shows_from_far_away():
     pale = "#ccffff"  # the colour the map gives 200 Clarendon
     mirror = lod.far_wall_colour(pale, 60, STYLE_MIRROR)
-    stone = lod.far_wall_colour(pale, 3)
+    stone = lod.far_wall_colour("#d8dcda", 3)
     glass = lod.far_wall_colour("#6f8796", 60)  # a curtain wall: dark glass behind its reflection
     assert int(glass[:3].sum()) < int(mirror[:3].sum()) < int(stone[:3].sum())  # the sky: paler than dark glass, not a pale wall
     assert mirror[2] > mirror[1] > mirror[0]  # blue, and tinted as the wall is (least red)

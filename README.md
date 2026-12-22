@@ -66,7 +66,44 @@ What works today:
 
 What is not accurate yet:
 
-- The ground is flat. Beacon Hill is not.
+- The viewer raises Boston Common and Beacon Hill using the City of Boston's
+  2011 terrain mesh, sampled every 20 m. Regenerate `measured/relief.json` with
+  `python -m boston_pipeline.relief` from the cached pilot survey. Both near and
+  distant tiles gain elevation in the browser. The exported tiles are still flat.
+  Terrain blends back to flat ground over 160 m at the edges. The survey gives
+  broad slopes and misses small changes such as individual steps and retaining walls.
+- Nearby trees have extra leafy twigs on Best and Balanced. Fastest omits these
+  and the fine surface textures. Press 1 for the State House or 8 for Acorn Street.
+- Young broadleaf trees have procedural forks inside their existing crowns.
+  Best and Balanced add clusters of leaves near the viewer, shaded to match
+  the crown. These details leave the inventory positions and trunk sizes intact.
+- Beacon Hill has exterior doorways, stoops and handrails. The doors are closed.
+  `measured/frontages.json` records whether each location comes from an OpenStreetMap
+  entrance node, a path ending on the building or an estimate from its address
+  and street-facing wall. Most are estimates. Door styles, stoop dimensions and
+  railings are generic unless the map gives a stair count, width or handrail tag.
+  Selected house fronts have procedural bay windows, bracketed cornices,
+  basement windows where the slope exposes the foundation, and iron fences
+  where the setback leaves walking space. These details are estimates.
+  The viewer uses brick for Beacon Hill sidewalks mapped as brick or generic
+  paving stones, with the courses aligned to the mapped path.
+  Five streetlights tagged as gaslights in the local extract get six-sided
+  lanterns. Additional posts are estimated along residential curbs, spaced
+  away from mapped lamps and entrances. The lantern glow is emissive and
+  does not light the surrounding street. Shutters, flower boxes, brick bonds
+  and mortar colors are procedural variations on the street-facing walls.
+  Regenerate the file with `python -m boston_pipeline.frontages` after refreshing
+  the Boston map cache. The original extract supplements the older cache with
+  entrance nodes from the OpenStreetMap map API (© OpenStreetMap contributors,
+  ODbL). The module documents the bounding box.
+- Outside Beacon Hill, front doors, stoops, bays and front gardens are estimates
+  too. The build works out which wall of an addressed house faces its street and
+  how much room there is before it; the rest is the usual case for a Boston row
+  house. A timber house is drawn in lapped boards from the City's property
+  records, but which boards, trim and colour is a guess.
+- Yards are green where the USGS aerial survey of July 2023 sees plants. A tree
+  over a paved yard makes it look like lawn. The stalls of car parks, the soil
+  pits of street trees and the wear on roads and sidewalks are generic.
 - Building heights are measured for only 17% of buildings in the pilot. Another
   34% are estimated from storey counts and 48% are a default guess by building
   type. Across the whole `boston` area 52% are a guess.

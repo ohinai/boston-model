@@ -162,7 +162,7 @@ async function captureView(host: CaptureHost, job: CaptureJob, view: CaptureView
   // Ask for tiles until everything wanted around the spot has arrived.
   const deadline = performance.now() + timeout;
   for (;;) {
-    city.update(player.position);
+    city.update(player.position, true);
     const { ready, wanted } = city.progress(player.position);
     const lod = city.lodPending(player.position); // blocks of the simplified model are part of the picture too
     if (ready >= wanted && lod === 0 && (player.flying || city.groundReady(player.position))) break;

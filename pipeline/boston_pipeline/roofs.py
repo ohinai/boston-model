@@ -29,8 +29,8 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import polylabel, unary_union
 
-from .features import ROOF_ALLOWANCE, ROOF_LEVEL_HEIGHT
-from .mesh import MeshBuilder, colour_bytes, srgb_to_linear, triangulate
+from .features import ROOF_ALLOWANCE, ROOF_LEVEL_HEIGHT, wall_style
+from .mesh import MeshBuilder, blank_u, colour_bytes, srgb_to_linear, triangulate
 
 MIN_FILL = 0.80  # a ridge roof's footprint must fill this share of its enclosing rectangle
 MIN_SPAN = 1.0  # metres: a ridge roof over a footprint narrower than this stays flat
@@ -437,12 +437,6 @@ def _sound(plan: RoofPlan, polygon: Polygon) -> bool:
     return bool(shapely.contains_xy(polygon.buffer(1e-3), xy[:, 0], xy[:, 1]).all())
 
 
-def _is_brick(hex_colour: str) -> bool:
-    """Whether a wall colour is reddish, which the facade shader draws as brick (web/src/facade.ts)."""
-    red, green, _ = srgb_to_linear(hex_colour)
-    return red / max(green, 0.002) > 1.6
-
-
 def add_roof(walls: MeshBuilder, roofs: MeshBuilder, building, plan: RoofPlan, origin, feature: int) -> None:
     """The roof's surface into `roofs`, and the wall between the eaves and the roof (gable ends, a skillion's high side) into `walls`.
 
@@ -456,9 +450,8 @@ def add_roof(walls: MeshBuilder, roofs: MeshBuilder, building, plan: RoofPlan, o
     length = np.linalg.norm(normals, axis=1) if len(fill) else np.zeros(0)
     fill, normals, length = fill[length > 1e-9], normals[length > 1e-9], length[length > 1e-9]
     if len(fill):
-        # Blank (u = v = 0): the facade shader leaves a wall with no bays unpatterned. Brick is a touch darker than a flat fill of its colour.
-        shade = 0.9 if _is_brick(building.wall_colour) else 1.0
+        # A wall with no bays: the facade shader draws its courses or boards and no windows.
         walls.add(
             fill.reshape(-1, 3), np.repeat(normals / length[:, None], 3, axis=0), np.arange(len(fill) * 3),
-            uvs=np.zeros((len(fill) * 3, 2)), colour=colour_bytes(building.wall_colour, shade), feature=feature,
+            uvs=np.tile([blank_u(wall_style(building)), 0.0], (len(fill) * 3, 1)), colour=colour_bytes(building.wall_colour), feature=feature,
         )
